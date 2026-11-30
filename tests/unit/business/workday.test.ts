@@ -1,5 +1,5 @@
 import kairos from '../../../src/core/plugin-system.js';
-import { testDates, testHelpers, generators } from '../../setup.js';
+import { generators } from '../../setup.js';
 
 describe('Business Day Calculations', () => {
   describe('Basic Business Day Detection', () => {
@@ -191,7 +191,7 @@ describe('Business Day Calculations', () => {
       expect(businessDays.length).toBe(21); // Same as businessDaysInMonth
 
       // All returned days should be business days
-      businessDays.forEach((day) => {
+      businessDays.forEach((day: any) => {
         expect(day.isBusinessDay()).toBe(true);
       });
     });
@@ -258,7 +258,7 @@ describe('Business Day Calculations', () => {
       expect(businessDays).toBeInstanceOf(Array);
       expect(businessDays.length).toBe(21);
 
-      businessDays.forEach((day) => {
+      businessDays.forEach((day: any) => {
         expect(day.isBusinessDay()).toBe(true);
       });
     });

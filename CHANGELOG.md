@@ -2,6 +2,100 @@
 
 All significant changes to Kairos are documented here.
 
+## [1.2.0] - 2026-11-30
+
+This release fixes a large set of correctness bugs found by running the README
+examples and time-zone/DST checks against the published 1.1.0 package. It also
+includes everything committed after 1.1.0 that was never published.
+
+### Fixed
+
+- **README quick start crashed**: `isHoliday()` threw `Unknown holiday type: fixed`
+  unless every calculator plugin was installed by hand. The holiday engine now
+  includes all calculators (fixed, nth-weekday, Easter-based, lunar, relative, custom).
+- **Formatting**: `format()` only knew six tokens (`'MMMM D, YYYY'` gave `"1212 D, 2024"`
+  without the format plugin). The core now has a single-pass formatter with the full
+  token set, `[escaped text]`, localized `L`/`LL`/`LLL`/`LLLL`/`LT`/`LTS` and locale
+  month/weekday names. The format plugin no longer fails on adjacent tokens
+  (`YYYYMMDD`) or corrupts month names (`December` -> `25ece0ber` on main).
+- **DST**: adding/subtracting hours, minutes or seconds during a "fall back"
+  transition added two hours (`setHours` on wall-clock time); sub-day units are now
+  exact elapsed time. `add(1.5, 'hours')` added only one hour.
+- **UTC mode**: `kairos.utc()` instances lost UTC mode on every operation and their
+  getters/`startOf`/`endOf` used local time (`kairos.utc('2024-06-15T14:30').hour()`
+  returned the local hour). The timezone plugin's `utc()`/`local()` shifted the
+  instant instead of switching mode; `tz('UTC')` double-shifted.
+- **ISO 8601**: the `parse-iso` plugin applied offsets to a local date (wrong by the
+  machine's UTC offset), rejected fractional seconds other than 3 digits and times
+  without seconds; `toISO()` printed local time with a `Z` suffix.
+- **Impossible dates rolled over silently**: `'02/30/2024'`, `'2024-02-30T10:00:00'`
+  and `parseFlexible('Feb 30, 2024')` became March 1. They are now invalid.
+- **Calendar/fiscal week numbers** were off by one in DST time zones
+  (`week()`, `isoWeek()` in Sydney, `fiscalWeek()`, days per fiscal quarter in New York).
+- **Unix plugin**: `kairos.unix(0)` returned `null` west of UTC (range check used local year).
+- **Business days ignored holidays** in real applications (the holiday engine was looked
+  up on a `globalThis.kairos` that only existed in the test setup), so
+  `nextBusinessDay()` could return Christmas Day. `BusinessDayCalculator` also cached
+  results by UTC date, mixing up weekdays and weekends away from UTC.
+- **Holiday engine cache** was keyed by holiday name: two rule sets with a rule of the
+  same name returned each other's dates, and mutating a returned date corrupted the
+  cache. Observed holidays that move into the previous/next year (New Year's Day on a
+  Saturday observed on December 31) were not detected.
+- **Range plugin**: monthly ranges drifted (Jan 31 -> Mar 2, skipping February), hourly
+  ranges skipped an hour at DST changes, and an unknown unit made iteration loop forever.
+- **Timers kept Node.js alive**: the memory monitor interval and operation timeouts of
+  the error manager are now `unref()`ed / cleared (unpublished code on main).
+- `setupBasic()`, `setupWithBusiness()`, `setupWithLocales()` and `setupFull()` used
+  `require()` inside the ES module build and always threw.
+- Year arithmetic and setters overflowed (`2024-02-29 + 1 year` = March 1,
+  `month(2)` on Jan 31 = March 2) while month arithmetic clamped; all now clamp.
+- Years 0-99 were mapped to 1900-1999 for object/array/ISO input.
+- `TimezoneManager.getOffset()` returned fractional minutes for dates with
+  milliseconds; `convertTimezone()` could be off by an hour near DST changes.
+- English ordinals for 111-113 (`112nd` -> `112th`).
+- A plugin whose `install()` threw could never be installed again.
+- `plugins/fiscal/fiscal` type declarations failed under `moduleResolution: NodeNext`.
+
+### Added
+
+- `diff(other, unit, asFloat)` (calendar-aware for months/quarters/years),
+  `isBetween(start, end, unit, inclusivity)`, `isSameOrBefore`, `isSameOrAfter`, and
+  an optional unit for `isBefore`/`isAfter`/`isSame` (README examples that did not exist).
+- Array (`[2024, 5, 15]`) and partial object (`{ year: 2024, month: 6 }`) input.
+- ISO 8601 week dates (`2024-W03-2`), ordinal dates (`2024-015`), `24:00`, `±HH` offsets.
+- `kairos.setLocale()`, `kairos.getAvailableLocales()` and `kairos.locale()` in the core
+  (previously only after installing en-US), `kairos.strict()`, `kairos.isKairos()`,
+  `toJSON()`, `startOf('quarter' | 'isoWeek')`.
+- `getHolidayName()`, static `kairos.getHolidays(year)` and relative `calendar()`.
+- A real CommonJS build (`require()` works on Node 18 without `require(esm)`), with
+  CJS type declarations; `kairos.use()` accepts what `require()` returns for a plugin.
+- Exported types `Kairos`, `TimeUnit`, `KairosConfig`, `DateLike`, `DateComponents`,
+  `ValidationSchema`, `ErrorManagerOptions`; `KairosCore` is exported.
+
+### Changed
+
+- Unknown units now throw in `add`/`subtract`/`startOf`/`endOf` (`startOf` silently
+  returned a copy). Non-finite amounts give an invalid instance.
+- Core `format()` interprets all moment.js tokens, so letters such as `D`, `M`, `A`
+  in a template are now tokens; wrap literal text in `[ ]`.
+- `DDD`/`DDDD` follow moment.js (`DDD` = 1-366, `DDDD` = zero-padded); they were swapped.
+- `add(1.5, 'months')` rounds to whole months; fractional days add the remainder as
+  elapsed time.
+- `kairos(utcInstance)` keeps UTC mode. `tz(zone)` for zones other than UTC still returns
+  a local-mode instance showing the wall-clock time of that zone.
+- `exports`: removed the `browser` condition (it pointed bundlers to the UMD file, which
+  has no ES exports); each subpath now has `import`/`require` conditions with their own
+  types; added `./package.json`. The UMD/IIFE global `kairos` is now the callable
+  function (it was a namespace object). Minified bundles keep `console.warn/error`.
+- Removed the consumer-facing `postinstall` message, scripts that referenced a missing
+  `tools/` directory, the broken `jest.config.enhanced.cjs`, the unused ESLint/size-limit/
+  rollup configs and `.npmignore` (`files` decides what is published).
+  `dist/` is no longer committed.
+- `engines.node` is now `>=18`.
+- Large performance improvement for business-day and holiday checks (per-year holiday
+  lookup table; the benchmark suite went from ~63 s to ~3 s) and for arithmetic
+  (no per-clone `FinalizationRegistry`: 200k `add()` calls 151 ms -> 31 ms).
+
 ## [1.0.0] - 2025-08-09
 
 ### Initial Release
@@ -100,19 +194,3 @@ All significant changes to Kairos are documented here.
 - All plugins: ~112KB minified + gzipped
 
 ---
-
-## Upcoming
-
-### [1.1.0] - Planned
-- Additional locale support
-- Enhanced timezone database
-- More parsing formats
-- Performance optimizations
-- Additional calendar systems
-
-### Future Considerations
-- Recurring event support
-- Advanced date math
-- Custom plugin marketplace
-- Browser extension
-- CLI tools

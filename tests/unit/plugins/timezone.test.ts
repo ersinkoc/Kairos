@@ -1,4 +1,4 @@
-import { describe, test, expect, beforeEach } from '@jest/globals';
+import { describe, test, expect } from '@jest/globals';
 import kairos from '../../../src/core/plugin-system.js';
 import timezonePlugin, { TimezoneManager } from '../../../src/plugins/timezone/timezone.js';
 
@@ -44,7 +44,12 @@ describe('Timezone Plugin', () => {
       const converted = TimezoneManager.convertToTimezone(date, 'America/New_York');
 
       expect(converted).toBeInstanceOf(Date);
-      expect(converted.getTime()).not.toBe(date.getTime());
+      // Wall-clock time in New York (EDT, UTC-4), independent of the machine's time zone
+      expect(converted.getFullYear()).toBe(2024);
+      expect(converted.getMonth()).toBe(5);
+      expect(converted.getDate()).toBe(15);
+      expect(converted.getHours()).toBe(8);
+      expect(converted.getMinutes()).toBe(0);
     });
 
     test('should normalize timezone names', () => {

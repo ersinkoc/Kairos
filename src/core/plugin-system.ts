@@ -9,10 +9,26 @@ import type {
   PluginUtils,
 } from './types/plugin.js';
 import type { DateLike } from './types/base.js';
-import { LRUCache, memoize, memoizeDate } from './utils/cache.js';
-import { globalPoolManager, datePool } from './utils/object-pool.js';
+import { LRUCache, memoize } from './utils/cache.js';
+import { globalPoolManager } from './utils/object-pool.js';
 import { globalMemoryMonitor, type MemoryThresholds } from './utils/memory-monitor.js';
 import { throwError } from './utils/validators.js';
+import { parseISO8601 } from './utils/iso.js';
+import {
+  MS_PER_DAY,
+  MS_PER_HOUR,
+  MS_PER_MINUTE,
+  MS_PER_SECOND,
+  addCalendarDays,
+  getParts,
+  getWeekday,
+  makeDate,
+  makeValidDate,
+  setYearMonthClamped,
+  daysInMonth,
+} from './utils/date-utils.js';
+import { formatDate } from './format.js';
+import { localeManager } from './locale-manager.js';
 
 // Type guards
 const isKairosInstance = (obj: unknown): obj is KairosInstance => {
@@ -25,91 +41,100 @@ const hasToDateMethod = (obj: unknown): obj is { toDate(): Date } => {
   );
 };
 
-const isDateLike = (obj: unknown): obj is DateLike => {
-  return (
-    obj !== null &&
-    typeof obj === 'object' &&
-    (('year' in obj && 'month' in obj && 'day' in obj) || 'date' in obj)
-  );
-};
-
 const globalCache = new LRUCache<string, unknown>(1000);
 
-// Performance optimization: Cache compiled regex patterns
 const REGEX_CACHE = {
-  dateOnly: /^\d{4}-\d{2}-\d{2}$/,
   european: /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/,
-  iso8601: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/,
   usFormat: /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/,
 } as const;
 
-// Performance optimization: Cache parsing results for string inputs
-const parseCache = new LRUCache<string, Date>(5000);
+// Cache of successfully parsed local-time strings (timestamps only, never shared Date objects).
+const parseCache = new LRUCache<string, number>(5000);
 
-// Optimized date validation function
-const isValidDateComponents = (year: number, month: number, day: number): boolean => {
-  // Quick range checks first
-  if (year < 1 || year > 9999 || month < 1 || month > 12 || day < 1 || day > 31) {
-    return false;
-  }
-
-  // Create date and validate
-  const date = new Date(year, month - 1, day, 0, 0, 0, 0);
-
-  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+const UNIT_ALIASES: Record<string, NormalizedUnit> = {
+  y: 'year',
+  year: 'year',
+  years: 'year',
+  Q: 'quarter',
+  quarter: 'quarter',
+  quarters: 'quarter',
+  M: 'month',
+  month: 'month',
+  months: 'month',
+  w: 'week',
+  week: 'week',
+  weeks: 'week',
+  isoWeek: 'isoWeek',
+  isoWeeks: 'isoWeek',
+  W: 'isoWeek',
+  d: 'day',
+  day: 'day',
+  days: 'day',
+  date: 'day',
+  dates: 'day',
+  D: 'day',
+  h: 'hour',
+  hour: 'hour',
+  hours: 'hour',
+  m: 'minute',
+  minute: 'minute',
+  minutes: 'minute',
+  s: 'second',
+  second: 'second',
+  seconds: 'second',
+  ms: 'millisecond',
+  millisecond: 'millisecond',
+  milliseconds: 'millisecond',
 };
 
-// Memoized parsing functions for performance
-const parseISODate = memoizeDate(
-  (input: string): Date | null => {
-    if (REGEX_CACHE.dateOnly.test(input)) {
-      const [year, month, day] = input.split('-').map(Number);
+type NormalizedUnit =
+  | 'year'
+  | 'quarter'
+  | 'month'
+  | 'week'
+  | 'isoWeek'
+  | 'day'
+  | 'hour'
+  | 'minute'
+  | 'second'
+  | 'millisecond';
 
-      if (isValidDateComponents(year, month, day)) {
-        return new Date(year, month - 1, day, 0, 0, 0, 0);
-      }
-      return null;
-    }
-    return null;
-  },
-  (input) => input
-);
+const FIXED_UNIT_MS: Partial<Record<NormalizedUnit, number>> = {
+  hour: MS_PER_HOUR,
+  minute: MS_PER_MINUTE,
+  second: MS_PER_SECOND,
+  millisecond: 1,
+};
 
-const parseEuropeanDate = memoizeDate(
-  (input: string): Date | null => {
-    const match = input.match(REGEX_CACHE.european);
-    if (match) {
-      const day = parseInt(match[1], 10);
-      const month = parseInt(match[2], 10);
-      const year = parseInt(match[3], 10);
+function normalizeUnit(unit: string): NormalizedUnit {
+  const normalized = typeof unit === 'string' ? UNIT_ALIASES[unit] : undefined;
+  if (!normalized) {
+    throwError(`Unknown unit: ${String(unit)}`, 'INVALID_UNIT');
+  }
+  return normalized;
+}
 
-      if (isValidDateComponents(year, month, day)) {
-        return new Date(year, month - 1, day, 0, 0, 0, 0);
-      }
-      return null;
-    }
-    return null;
-  },
-  (input) => input
-);
+// moment.js compatible month difference (fractional), see diff().
+function monthDiff(a: KairosCore, b: KairosCore): number {
+  const pa = getParts(a.toDate(), a._isUTC);
+  const pb = getParts(b.toDate(), a._isUTC);
+  if (pa.day < pb.day) {
+    return -monthDiff(b, a);
+  }
+  const wholeMonthDiff = (pb.year - pa.year) * 12 + (pb.month - pa.month);
+  const anchor = a.add(wholeMonthDiff, 'month').valueOf();
+  let adjust: number;
+  if (b.valueOf() - anchor < 0) {
+    const anchor2 = a.add(wholeMonthDiff - 1, 'month').valueOf();
+    adjust = (b.valueOf() - anchor) / (anchor - anchor2);
+  } else {
+    const anchor2 = a.add(wholeMonthDiff + 1, 'month').valueOf();
+    adjust = (b.valueOf() - anchor) / (anchor2 - anchor);
+  }
+  return -(wholeMonthDiff + adjust) || 0;
+}
 
-const parseUSDate = memoizeDate(
-  (input: string): Date | null => {
-    const match = input.match(REGEX_CACHE.usFormat);
-    if (match) {
-      const month = parseInt(match[1], 10);
-      const day = parseInt(match[2], 10);
-      const year = parseInt(match[3], 10);
-
-      if (isValidDateComponents(year, month, day)) {
-        return new Date(year, month - 1, day, 0, 0, 0, 0);
-      }
-      return null;
-    }
-    return null;
-  },
-  (input) => input
-);
+const absFloor = (n: number): number => (n < 0 ? Math.ceil(n) || 0 : Math.floor(n));
 
 /**
  * Core Kairos class providing immutable date manipulation methods.
@@ -117,7 +142,7 @@ const parseUSDate = memoizeDate(
  *
  * @example
  * ```typescript
- * import kairos from 'kairos';
+ * import kairos from '@oxog/kairos';
  *
  * const date = kairos('2024-01-15');
  * const nextWeek = date.add(1, 'week');
@@ -126,6 +151,9 @@ const parseUSDate = memoizeDate(
  */
 export class KairosCore {
   private _date: Date;
+  /** True when the instance is in UTC mode (getters, setters and format use UTC). */
+  _isUTC: boolean = false;
+
   private static config: KairosConfig = {
     locale: 'en',
     strict: false,
@@ -136,7 +164,6 @@ export class KairosCore {
   private static _memoryMonitorEnabled = false;
   private static _objectPoolEnabled = true;
 
-  // Static memory management methods
   static enableMemoryMonitoring(thresholds?: MemoryThresholds): void {
     if (!this._memoryMonitorEnabled) {
       if (thresholds) {
@@ -146,20 +173,18 @@ export class KairosCore {
       globalMemoryMonitor.start();
       this._memoryMonitorEnabled = true;
 
-      // Set up alert listeners
       globalMemoryMonitor.on('emergency', (alert) => {
-        console.error(`🚨 Memory Emergency: ${alert.message}`);
-        // Force garbage collection if available
+        console.error(`Kairos memory emergency: ${alert.message}`);
         globalMemoryMonitor.forceGC();
       });
 
       globalMemoryMonitor.on('critical', (alert) => {
-        console.warn(`⚠️ Memory Critical: ${alert.message}`);
+        console.warn(`Kairos memory critical: ${alert.message}`);
       });
 
       globalMemoryMonitor.on('memory-leak-detected', (info) => {
         console.error(
-          `💧 Memory Leak Detected: Growth ratio: ${(info.growthRatio * 100).toFixed(1)}%`
+          `Kairos memory leak detected: growth ratio ${(info.growthRatio * 100).toFixed(1)}%`
         );
       });
     }
@@ -168,6 +193,9 @@ export class KairosCore {
   static disableMemoryMonitoring(): void {
     if (this._memoryMonitorEnabled) {
       globalMemoryMonitor.stop();
+      globalMemoryMonitor.removeAllListeners('emergency');
+      globalMemoryMonitor.removeAllListeners('critical');
+      globalMemoryMonitor.removeAllListeners('memory-leak-detected');
       this._memoryMonitorEnabled = false;
     }
   }
@@ -178,7 +206,6 @@ export class KairosCore {
 
   static enableObjectPooling(): void {
     this._objectPoolEnabled = true;
-    // Pre-warm object pools
     globalPoolManager.preWarmAll({
       date: 20,
       array: 10,
@@ -205,752 +232,599 @@ export class KairosCore {
   }
 
   /**
+   * Enables or disables strict parsing: in strict mode unparseable strings
+   * throw an `INVALID_DATE` error instead of producing an invalid instance.
+   */
+  static setStrict(strict: boolean): void {
+    this.config.strict = strict;
+  }
+
+  static isStrict(): boolean {
+    return this.config.strict === true;
+  }
+
+  /**
    * Creates a new Kairos instance.
    *
    * @param input - The input to parse into a date. Can be:
-   *   - (no argument): Creates instance with current date/time
-   *   - `Date`: Creates instance from Date object
-   *   - `number`: Creates instance from timestamp (milliseconds since Unix epoch)
-   *   - `string`: Parses date string (ISO 8601, YYYY-MM-DD, etc.)
-   *   - `KairosInstance`: Creates instance from another Kairos instance
-   *   - `null` or explicit `undefined`: Creates invalid date
-   *
-   * @example
-   * ```typescript
-   * kairos();                    // Current date/time
-   * kairos(new Date());          // From Date object
-   * kairos(1640995200000);       // From timestamp
-   * kairos('2024-01-01');        // From ISO date string
-   * kairos('2024-01-01T12:00');  // From ISO datetime string
-   * kairos(null);                // Invalid date
-   * ```
+   *   - (no argument): current date/time
+   *   - `Date`: copy of the Date
+   *   - `number`: timestamp in milliseconds since the Unix epoch
+   *   - `string`: ISO 8601 (calendar, week or ordinal dates, optional time and offset),
+   *     `DD.MM.YYYY`, `MM/DD/YYYY`, or anything the native `Date` parser accepts
+   *   - `number[]`: `[year, monthIndex (0-11), day, hour, minute, second, ms]`
+   *   - `{ year, month (1-12), day, hour, minute, second, millisecond }`
+   *   - `KairosInstance` (or any object with `toDate()`)
+   *   - `null` or explicit `undefined`: invalid date
    */
-  constructor(input?: KairosInput | typeof NO_ARG) {
-    this._date = this.parseInput(input);
+  constructor(input?: KairosInput | typeof NO_ARG, utc: boolean = false) {
+    if (utc) {
+      this._isUTC = true;
+    } else if (input instanceof KairosCore && input._isUTC) {
+      this._isUTC = true;
+    }
+    this._date = this.parseInput(input, this._isUTC);
   }
 
-  private parseInput(input?: KairosInput | typeof NO_ARG): Date {
-    // If NO_ARG sentinel was passed, kairos() was called with no arguments
+  private parseInput(input: KairosInput | typeof NO_ARG | undefined, utc: boolean): Date {
     if (input === NO_ARG) {
       return new Date();
     }
 
-    // If null or explicit undefined was passed, return invalid date
     if (input === null || input === undefined) {
       return new Date(NaN);
     }
 
-    // Fast path: Date instance
     if (input instanceof Date) {
       return new Date(input.getTime());
     }
 
-    // Fast path: Number timestamp
     if (typeof input === 'number') {
-      return isNaN(input) ? new Date(NaN) : new Date(input);
+      return new Date(Number.isFinite(input) ? input : NaN);
     }
 
-    // Fast path: String input with caching
     if (typeof input === 'string') {
-      // Check cache first for performance
-      if (parseCache.has(input)) {
-        const cached = parseCache.get(input)!;
-        return new Date(cached.getTime());
-      }
-
-      // Quick invalid string check
-      // BUG FIX (BUG-002): Don't cache invalid dates to prevent cache pollution
-      // Invalid dates should not persist in cache as they provide no value
-      if (input.length === 0 || input.toLowerCase() === 'invalid') {
-        return new Date(NaN);
-      }
-
-      // Try optimized parsing functions
-      let result: Date | null = null;
-
-      // ISO date format (YYYY-MM-DD)
-      result = parseISODate(input);
-      if (result) {
-        parseCache.set(input, result);
-        return result;
-      }
-
-      // European format (DD.MM.YYYY)
-      result = parseEuropeanDate(input);
-      if (result) {
-        parseCache.set(input, result);
-        return result;
-      }
-
-      // US format (MM/DD/YYYY)
-      result = parseUSDate(input);
-      if (result) {
-        parseCache.set(input, result);
-        return result;
-      }
-
-      // Fallback to native Date parsing for other formats
-      const parsed = new Date(input);
-      if (isNaN(parsed.getTime())) {
-        if (KairosCore.config.strict) {
-          throwError(`Invalid date string: ${input}`, 'INVALID_DATE');
-        }
-        // BUG FIX (BUG-002): Don't cache invalid dates to prevent cache pollution
-        return new Date(NaN);
-      }
-
-      parseCache.set(input, parsed);
-      return parsed;
+      return this.parseString(input, utc);
     }
 
-    // Check if input is a Kairos instance or date-like object
-    if (input && typeof input === 'object') {
-      // Check for _date property (internal Kairos property)
+    if (Array.isArray(input)) {
+      return this.parseArray(input as unknown[], utc);
+    }
+
+    if (typeof input === 'object') {
       if (isKairosInstance(input)) {
         return new Date(input._date.getTime());
       }
 
-      // Check for toDate method (Kairos instance method)
       if (hasToDateMethod(input)) {
-        return input.toDate();
+        const value = input.toDate();
+        return value instanceof Date ? new Date(value.getTime()) : new Date(NaN);
       }
 
-      // Check for year/month/day object
+      const like = input as DateLike & { date?: unknown };
+      if (like.date instanceof Date) {
+        return new Date(like.date.getTime());
+      }
+
       if (
-        isDateLike(input) &&
-        input.year !== undefined &&
-        input.month !== undefined &&
-        input.day !== undefined
+        like.year !== undefined ||
+        like.month !== undefined ||
+        like.day !== undefined ||
+        typeof like.date === 'number'
       ) {
-        const year = input.year;
-        const month = input.month - 1; // Convert 1-12 to 0-11
-        const day = input.day;
-        const hour = input.hour || 0;
-        const minute = input.minute || 0;
-        const second = input.second || 0;
-        const millisecond = input.millisecond || 0;
-
-        const date = new Date(year, month, day, hour, minute, second, millisecond);
-
-        // Validate the date
-        if (date.getFullYear() !== year || date.getMonth() !== month || date.getDate() !== day) {
-          return new Date(NaN);
-        }
-
-        return date;
-      }
-
-      // Legacy check for date property
-      if (isDateLike(input) && input.date && input.date instanceof Date) {
-        return new Date(input.date.getTime());
+        return this.parseObject(like, utc);
       }
     }
 
     return new Date(NaN);
   }
 
-  /**
-   * Returns the primitive numeric value (timestamp) of the instance.
-   * @returns The timestamp in milliseconds since Unix epoch
-   * @example
-   * ```typescript
-   * const date = kairos('2024-01-01');
-   * console.log(date.valueOf()); // 1704067200000
-   * ```
-   */
+  private parseString(raw: string, utc: boolean): Date {
+    const input = raw.trim();
+    const cacheKey = (utc ? 'u:' : 'l:') + input;
+    const cached = parseCache.get(cacheKey);
+    if (cached !== undefined) {
+      return new Date(cached);
+    }
+
+    let result: Date | null | undefined;
+
+    if (input.length === 0 || input.toLowerCase() === 'invalid') {
+      result = null;
+    } else {
+      result = parseISO8601(input, { assumeUtc: utc });
+
+      if (result === undefined) {
+        const eu = REGEX_CACHE.european.exec(input);
+        const us = eu ? null : REGEX_CACHE.usFormat.exec(input);
+        if (eu) {
+          result = makeValidDate(utc, Number(eu[3]), Number(eu[2]) - 1, Number(eu[1]));
+        } else if (us) {
+          result = makeValidDate(utc, Number(us[3]), Number(us[1]) - 1, Number(us[2]));
+        } else {
+          const native = new Date(input);
+          result = isNaN(native.getTime()) ? null : native;
+        }
+      }
+    }
+
+    if (!result) {
+      if (KairosCore.config.strict) {
+        throwError(`Invalid date string: ${raw}`, 'INVALID_DATE');
+      }
+      return new Date(NaN);
+    }
+
+    parseCache.set(cacheKey, result.getTime());
+    return result;
+  }
+
+  private parseArray(values: unknown[], utc: boolean): Date {
+    if (
+      values.length === 0 ||
+      values.length > 7 ||
+      !values.every((v) => typeof v === 'number' && Number.isInteger(v))
+    ) {
+      return new Date(NaN);
+    }
+    const [year, month = 0, day = 1, hour = 0, minute = 0, second = 0, ms = 0] = values as number[];
+    return makeValidDate(utc, year, month, day, hour, minute, second, ms) ?? new Date(NaN);
+  }
+
+  private parseObject(like: DateLike & { date?: unknown }, utc: boolean): Date {
+    const now = new Date();
+    const fields = {
+      year: like.year ?? (utc ? now.getUTCFullYear() : now.getFullYear()),
+      month: like.month ?? 1,
+      day: like.day ?? (typeof like.date === 'number' ? like.date : 1),
+      hour: like.hour ?? 0,
+      minute: like.minute ?? 0,
+      second: like.second ?? 0,
+      millisecond: like.millisecond ?? 0,
+    };
+    if (!Object.values(fields).every((v) => typeof v === 'number')) {
+      return new Date(NaN);
+    }
+    return (
+      makeValidDate(
+        utc,
+        fields.year,
+        fields.month - 1,
+        fields.day,
+        fields.hour,
+        fields.minute,
+        fields.second,
+        fields.millisecond
+      ) ?? new Date(NaN)
+    );
+  }
+
+  /** Timestamp in milliseconds since the Unix epoch (NaN for invalid instances). */
   valueOf(): number {
     return this._date.getTime();
   }
 
-  /**
-   * Returns a string representation of the date.
-   * @returns String representation using the native Date toString method
-   */
   toString(): string {
     return this._date.toString();
   }
 
   /**
-   * Returns the ISO 8601 string representation of the date.
-   * @returns ISO 8601 formatted string (YYYY-MM-DDTHH:mm:ss.sssZ)
-   * @example
-   * ```typescript
-   * const date = kairos('2024-01-01T12:00:00');
-   * console.log(date.toISOString()); // '2024-01-01T12:00:00.000Z'
-   * ```
+   * ISO 8601 string in UTC (`YYYY-MM-DDTHH:mm:ss.sssZ`).
+   * Throws a RangeError for invalid instances, like `Date#toISOString`.
    */
   toISOString(): string {
     return this._date.toISOString();
   }
 
-  /**
-   * Gets the timezone offset in minutes.
-   * @returns The offset from UTC in minutes
-   */
+  /** JSON representation: the ISO string, or `null` for invalid instances. */
+  toJSON(): string | null {
+    return this.isValid() ? this._date.toISOString() : null;
+  }
+
+  /** UTC offset in minutes (0 for UTC-mode instances). */
   offset(): number {
-    // Check if this is a UTC instance
-    if ((this as any)._isUTC) {
+    if (this._isUTC) {
       return 0;
     }
     return -this._date.getTimezoneOffset();
   }
 
-  /**
-   * Returns a native JavaScript Date object.
-   * @returns A new Date object with the same timestamp
-   * @example
-   * ```typescript
-   * const kairos = kairos('2024-01-01');
-   * const nativeDate = kairos.toDate();
-   * console.log(nativeDate instanceof Date); // true
-   * ```
-   */
+  /** A new native Date with the same timestamp. */
   toDate(): Date {
     return new Date(this._date.getTime());
   }
 
-  /**
-   * Creates a new Kairos instance with the same date/time.
-   * @returns A new KairosInstance with identical timestamp
-   * @example
-   * ```typescript
-   * const original = kairos('2024-01-01');
-   * const copy = original.clone();
-   * console.log(original.valueOf() === copy.valueOf()); // true
-   * console.log(original === copy); // false (different instances)
-   * ```
-   */
+  /** A new instance with the same timestamp and mode. */
   clone(): KairosInstance {
-    // Use object pool for Date instances if enabled
-    if (KairosCore._objectPoolEnabled) {
-      const pooledDate = datePool.acquire();
-      pooledDate.setTime(this._date.getTime());
-      const instance = new KairosCore(pooledDate) as any;
-
-      // Set up cleanup on instance disposal (when GC'd)
-      if (typeof globalThis !== 'undefined' && 'FinalizationRegistry' in globalThis) {
-        const FinalizationRegistry = (globalThis as any).FinalizationRegistry;
-        const registry = new FinalizationRegistry((date: Date) => {
-          datePool.release(date);
-        });
-        registry.register(instance, pooledDate);
-      }
-
-      return instance;
-    }
-
-    return new KairosCore(this._date) as any;
+    const instance = new KairosCore(this._date);
+    instance._isUTC = this._isUTC;
+    return instance as KairosInstance;
   }
 
-  /**
-   * Gets or sets the year.
-   * @param value - Optional year to set (1-9999)
-   * @returns Current year if no parameter, new instance if setting
-   * @example
-   * ```typescript
-   * const date = kairos('2024-06-15');
-   * console.log(date.year()); // 2024
-   * const newYear = date.year(2025);
-   * console.log(newYear.year()); // 2025
-   * ```
-   */
+  private get parts() {
+    return getParts(this._date, this._isUTC);
+  }
+
+  private withParts(
+    update: Partial<ReturnType<typeof getParts>>,
+    clampDay = false
+  ): KairosInstance {
+    const clone = this.clone() as unknown as KairosCore;
+    if (!this.isValid()) {
+      return clone as KairosInstance;
+    }
+    const merged = { ...this.parts, ...update };
+    if (clampDay && update.day === undefined) {
+      const year = merged.year + Math.floor(merged.month / 12);
+      const month = ((merged.month % 12) + 12) % 12;
+      merged.day = Math.min(merged.day, daysInMonth(year, month));
+    }
+    const values = Object.values(merged);
+    if (!values.every((v) => Number.isFinite(v))) {
+      clone._date = new Date(NaN);
+      return clone as KairosInstance;
+    }
+    clone._date = makeDate(
+      this._isUTC,
+      merged.year,
+      merged.month,
+      merged.day,
+      merged.hour,
+      merged.minute,
+      merged.second,
+      merged.millisecond
+    );
+    return clone as KairosInstance;
+  }
+
+  /** Gets the year, or returns a copy with the year set (Feb 29 clamps to Feb 28). */
   year(value?: number): number | KairosInstance {
     if (value === undefined) {
-      return this._date.getFullYear();
+      return this.parts.year;
     }
-    const clone = this.clone();
-    clone._date.setFullYear(value);
-    return clone;
+    return this.withParts({ year: value }, true);
   }
 
-  /**
-   * Gets or sets the month.
-   * @param value - Optional month to set (1-12, where 1 = January)
-   * @returns Current month (1-12) if no parameter, new instance if setting
-   * @example
-   * ```typescript
-   * const date = kairos('2024-06-15');
-   * console.log(date.month()); // 6 (June)
-   * const newMonth = date.month(12);
-   * console.log(newMonth.month()); // 12 (December)
-   * ```
-   */
+  /** Gets the month (1-12), or returns a copy with the month set (day clamps to month end). */
   month(value?: number): number | KairosInstance {
     if (value === undefined) {
-      return this._date.getMonth() + 1;
+      return this.parts.month + 1;
     }
-    const clone = this.clone();
-    clone._date.setMonth(value - 1);
-    return clone;
+    return this.withParts({ month: value - 1 }, true);
   }
 
-  /**
-   * Gets or sets the day of month.
-   * @param value - Optional day to set (1-31)
-   * @returns Current day of month if no parameter, new instance if setting
-   * @example
-   * ```typescript
-   * const date = kairos('2024-06-15');
-   * console.log(date.date()); // 15
-   * const newDay = date.date(25);
-   * console.log(newDay.date()); // 25
-   * ```
-   */
+  /** Gets the day of month, or returns a copy with it set (overflow rolls into next month). */
   date(value?: number): number | KairosInstance {
     if (value === undefined) {
-      return this._date.getDate();
+      return this.parts.day;
     }
-    const clone = this.clone();
-    clone._date.setDate(value);
-    return clone;
+    return this.withParts({ day: value });
   }
 
-  /**
-   * Gets the day of the week.
-   * @returns Day of week (0-6, where 0 = Sunday, 1 = Monday, ..., 6 = Saturday)
-   * @example
-   * ```typescript
-   * const date = kairos('2024-06-17'); // Monday
-   * console.log(date.day()); // 1
-   * ```
-   */
+  /** Day of the week (0 = Sunday ... 6 = Saturday). */
   day(): number {
-    return this._date.getDay();
+    return getWeekday(this._date, this._isUTC);
   }
 
-  /**
-   * Gets or sets the hour.
-   * @param value - Optional hour to set (0-23)
-   * @returns Current hour if no parameter, new instance if setting
-   * @example
-   * ```typescript
-   * const date = kairos('2024-06-15T14:30:00');
-   * console.log(date.hour()); // 14
-   * const newHour = date.hour(9);
-   * console.log(newHour.hour()); // 9
-   * ```
-   */
   hour(value?: number): number | KairosInstance {
     if (value === undefined) {
-      return this._date.getHours();
+      return this.parts.hour;
     }
-    const clone = this.clone();
-    clone._date.setHours(value);
-    return clone;
+    return this.withParts({ hour: value });
   }
 
-  /**
-   * Gets or sets the minute.
-   * @param value - Optional minute to set (0-59)
-   * @returns Current minute if no parameter, new instance if setting
-   * @example
-   * ```typescript
-   * const date = kairos('2024-06-15T14:30:00');
-   * console.log(date.minute()); // 30
-   * const newMinute = date.minute(45);
-   * console.log(newMinute.minute()); // 45
-   * ```
-   */
   minute(value?: number): number | KairosInstance {
     if (value === undefined) {
-      return this._date.getMinutes();
+      return this.parts.minute;
     }
-    const clone = this.clone();
-    clone._date.setMinutes(value);
-    return clone;
+    return this.withParts({ minute: value });
   }
 
-  /**
-   * Gets or sets the second.
-   * @param value - Optional second to set (0-59)
-   * @returns Current second if no parameter, new instance if setting
-   * @example
-   * ```typescript
-   * const date = kairos('2024-06-15T14:30:25');
-   * console.log(date.second()); // 25
-   * const newSecond = date.second(45);
-   * console.log(newSecond.second()); // 45
-   * ```
-   */
   second(value?: number): number | KairosInstance {
     if (value === undefined) {
-      return this._date.getSeconds();
+      return this.parts.second;
     }
-    const clone = this.clone();
-    clone._date.setSeconds(value);
-    return clone;
+    return this.withParts({ second: value });
   }
 
-  /**
-   * Gets or sets the millisecond.
-   * @param value - Optional millisecond to set (0-999)
-   * @returns Current millisecond if no parameter, new instance if setting
-   * @example
-   * ```typescript
-   * const date = kairos('2024-06-15T14:30:25.123');
-   * console.log(date.millisecond()); // 123
-   * const newMs = date.millisecond(456);
-   * console.log(newMs.millisecond()); // 456
-   * ```
-   */
   millisecond(value?: number): number | KairosInstance {
     if (value === undefined) {
-      return this._date.getMilliseconds();
+      return this.parts.millisecond;
     }
-    const clone = this.clone();
-    clone._date.setMilliseconds(value);
-    return clone;
+    return this.withParts({ millisecond: value });
   }
 
   /**
-   * Adds the specified amount of time to the date.
-   * @param amount - The amount to add (can be negative for subtraction)
-   * @param unit - The unit of time to add. Supported units:
-   *   - `'year'`, `'years'`, `'y'` - Years
-   *   - `'month'`, `'months'`, `'M'` - Months
-   *   - `'week'`, `'weeks'`, `'w'` - Weeks
-   *   - `'day'`, `'days'`, `'d'` - Days
-   *   - `'hour'`, `'hours'`, `'h'` - Hours
-   *   - `'minute'`, `'minutes'`, `'m'` - Minutes
-   *   - `'second'`, `'seconds'`, `'s'` - Seconds
-   *   - `'millisecond'`, `'milliseconds'`, `'ms'` - Milliseconds
-   * @returns New KairosInstance with the time added
-   * @example
-   * ```typescript
-   * const date = kairos('2024-01-15');
-   * const nextWeek = date.add(1, 'week');
-   * const nextMonth = date.add(2, 'months');
-   * const yesterday = date.add(-1, 'day');
-   * ```
+   * Adds an amount of time.
+   *
+   * - years/quarters/months are calendar units: the day of month is clamped
+   *   (Jan 31 + 1 month = Feb 29 in a leap year) and fractional amounts are rounded.
+   * - weeks/days are calendar units too: the wall-clock time is kept across DST
+   *   changes. Fractional days add the remainder as elapsed time.
+   * - hours/minutes/seconds/milliseconds are exact elapsed time, so DST
+   *   transitions never add or drop an hour.
+   *
+   * Non-finite amounts produce an invalid instance; unknown units throw.
    */
   add(amount: number, unit: string): KairosInstance {
+    const normalizedUnit = normalizeUnit(unit);
+    const clone = this.clone() as unknown as KairosCore;
     if (!this.isValid()) {
-      return this.clone();
+      return clone as KairosInstance;
     }
-    const clone = this.clone();
-    const normalizedUnit = this.normalizeUnit(unit);
+    if (typeof amount !== 'number' || !Number.isFinite(amount)) {
+      clone._date = new Date(NaN);
+      return clone as KairosInstance;
+    }
+
+    const date = clone._date;
+    const utc = this._isUTC;
 
     switch (normalizedUnit) {
       case 'year':
-        clone._date.setFullYear(clone._date.getFullYear() + amount);
-        break;
+      case 'quarter':
       case 'month': {
-        const currentDay = clone._date.getDate();
-        const currentMonth = clone._date.getMonth();
-        const currentYear = clone._date.getFullYear();
-
-        // Calculate target month and year
-        let targetMonth = currentMonth + amount;
-        let targetYear = currentYear;
-
-        while (targetMonth < 0) {
-          targetMonth += 12;
-          targetYear--;
-        }
-        while (targetMonth >= 12) {
-          targetMonth -= 12;
-          targetYear++;
-        }
-
-        // Get the last day of the target month
-        const lastDayOfTargetMonth = new Date(targetYear, targetMonth + 1, 0).getDate();
-
-        // Set to the target month, capping the day if necessary
-        // Set day to 1 first to avoid month overflow issues
-        clone._date.setDate(1);
-        clone._date.setFullYear(targetYear);
-        clone._date.setMonth(targetMonth);
-        clone._date.setDate(Math.min(currentDay, lastDayOfTargetMonth));
+        const months =
+          Math.round(amount) *
+          (normalizedUnit === 'year' ? 12 : normalizedUnit === 'quarter' ? 3 : 1);
+        const parts = getParts(date, utc);
+        setYearMonthClamped(date, utc, parts.year, parts.month + months);
         break;
       }
       case 'week':
-        clone._date.setDate(clone._date.getDate() + amount * 7);
-        break;
-      case 'day':
-        // Handle fractional days by converting to hours
-        if (amount % 1 !== 0) {
-          const wholeDays = Math.floor(amount);
-          const fractionalHours = (amount - wholeDays) * 24;
-          clone._date.setDate(clone._date.getDate() + wholeDays);
-          clone._date.setHours(clone._date.getHours() + fractionalHours);
-        } else {
-          clone._date.setDate(clone._date.getDate() + amount);
+      case 'isoWeek':
+      case 'day': {
+        const days = normalizedUnit === 'day' ? amount : amount * 7;
+        const wholeDays = Math.trunc(days);
+        addCalendarDays(date, utc, wholeDays);
+        const remainder = days - wholeDays;
+        if (remainder !== 0) {
+          date.setTime(date.getTime() + Math.round(remainder * MS_PER_DAY));
         }
         break;
-      case 'hour':
-        clone._date.setHours(clone._date.getHours() + amount);
-        break;
-      case 'minute':
-        clone._date.setMinutes(clone._date.getMinutes() + amount);
-        break;
-      case 'second':
-        clone._date.setSeconds(clone._date.getSeconds() + amount);
-        break;
-      case 'millisecond':
-        clone._date.setMilliseconds(clone._date.getMilliseconds() + amount);
-        break;
+      }
       default:
-        throwError(`Unknown unit: ${unit}`, 'INVALID_UNIT');
+        date.setTime(date.getTime() + Math.round(amount * FIXED_UNIT_MS[normalizedUnit]!));
     }
 
-    return clone;
+    return clone as KairosInstance;
   }
 
-  /**
-   * Subtracts the specified amount of time from the date.
-   * @param amount - The amount to subtract
-   * @param unit - The unit of time to subtract (same options as `add`)
-   * @returns New KairosInstance with the time subtracted
-   * @example
-   * ```typescript
-   * const date = kairos('2024-01-15');
-   * const lastWeek = date.subtract(1, 'week');
-   * const twoMonthsAgo = date.subtract(2, 'months');
-   * ```
-   */
+  /** Subtracts an amount of time (see `add`). */
   subtract(amount: number, unit: string): KairosInstance {
     return this.add(-amount, unit);
   }
 
   /**
-   * Returns a new instance set to the start of the specified time unit.
-   * @param unit - The unit to set to start of ('year', 'month', 'week', 'day', 'hour', 'minute', 'second')
-   * @returns New KairosInstance at the start of the specified unit
-   * @example
-   * ```typescript
-   * const date = kairos('2024-06-15T14:30:45.123');
-   * console.log(date.startOf('year'));   // 2024-01-01T00:00:00.000
-   * console.log(date.startOf('month'));  // 2024-06-01T00:00:00.000
-   * console.log(date.startOf('day'));    // 2024-06-15T00:00:00.000
-   * console.log(date.startOf('hour'));   // 2024-06-15T14:00:00.000
-   * ```
+   * Start of a unit: year, quarter, month, week (Sunday), isoWeek (Monday),
+   * day, hour, minute or second. Unknown units throw.
    */
   startOf(unit: string): KairosInstance {
-    const clone = this.clone() as KairosCore;
-    const normalizedUnit = this.normalizeUnit(unit);
-
+    const normalizedUnit = normalizeUnit(unit);
+    if (!this.isValid()) {
+      return this.clone();
+    }
+    const p = this.parts;
     switch (normalizedUnit) {
       case 'year':
-        clone._date.setMonth(0, 1);
-        clone._date.setHours(0, 0, 0, 0);
-        break;
+        return this.atParts(p.year, 0, 1, 0, 0, 0, 0);
+      case 'quarter':
+        return this.atParts(p.year, p.month - (p.month % 3), 1, 0, 0, 0, 0);
       case 'month':
-        clone._date.setDate(1);
-        clone._date.setHours(0, 0, 0, 0);
-        break;
-      case 'week': {
-        const day = clone._date.getDay();
-        clone._date.setDate(clone._date.getDate() - day);
-        clone._date.setHours(0, 0, 0, 0);
-        break;
-      }
+        return this.atParts(p.year, p.month, 1, 0, 0, 0, 0);
+      case 'week':
+        return this.atParts(p.year, p.month, p.day - this.day(), 0, 0, 0, 0);
+      case 'isoWeek':
+        return this.atParts(p.year, p.month, p.day - ((this.day() + 6) % 7), 0, 0, 0, 0);
       case 'day':
-        clone._date.setHours(0, 0, 0, 0);
-        break;
+        return this.atParts(p.year, p.month, p.day, 0, 0, 0, 0);
+      // Sub-day units subtract elapsed time so the result stays inside the same
+      // occurrence of an hour that repeats when clocks fall back.
       case 'hour':
-        clone._date.setMinutes(0, 0, 0);
-        break;
+        return this.minusMs(p.minute * MS_PER_MINUTE + p.second * MS_PER_SECOND + p.millisecond);
       case 'minute':
-        clone._date.setSeconds(0, 0);
-        break;
+        return this.minusMs(p.second * MS_PER_SECOND + p.millisecond);
       case 'second':
-        clone._date.setMilliseconds(0);
-        break;
+        return this.minusMs(p.millisecond);
+      default:
+        return this.clone();
     }
+  }
 
+  private minusMs(ms: number): KairosInstance {
+    const clone = this.clone() as unknown as KairosCore;
+    clone._date = new Date(this._date.getTime() - ms);
     return clone as KairosInstance;
   }
 
-  /**
-   * Returns a new instance set to the end of the specified time unit.
-   * @param unit - The unit to set to end of ('year', 'month', 'week', 'day', 'hour', 'minute', 'second')
-   * @returns New KairosInstance at the end of the specified unit
-   * @example
-   * ```typescript
-   * const date = kairos('2024-06-15T14:30:45.123');
-   * console.log(date.endOf('year'));   // 2024-12-31T23:59:59.999
-   * console.log(date.endOf('month'));  // 2024-06-30T23:59:59.999
-   * console.log(date.endOf('day'));    // 2024-06-15T23:59:59.999
-   * console.log(date.endOf('hour'));   // 2024-06-15T14:59:59.999
-   * ```
-   */
+  /** End of a unit (the last millisecond of it); see `startOf`. */
   endOf(unit: string): KairosInstance {
-    const clone = this.clone() as KairosCore;
-    const normalizedUnit = this.normalizeUnit(unit);
-
-    switch (normalizedUnit) {
-      case 'year':
-        clone._date.setMonth(11, 31);
-        clone._date.setHours(23, 59, 59, 999);
-        break;
-      case 'month':
-        clone._date.setMonth(clone._date.getMonth() + 1, 0);
-        clone._date.setHours(23, 59, 59, 999);
-        break;
-      case 'week': {
-        const day = clone._date.getDay();
-        clone._date.setDate(clone._date.getDate() + (6 - day));
-        clone._date.setHours(23, 59, 59, 999);
-        break;
-      }
-      case 'day':
-        clone._date.setHours(23, 59, 59, 999);
-        break;
-      case 'hour':
-        clone._date.setMinutes(59, 59, 999);
-        break;
-      case 'minute':
-        clone._date.setSeconds(59, 999);
-        break;
-      case 'second':
-        clone._date.setMilliseconds(999);
-        break;
+    const normalizedUnit = normalizeUnit(unit);
+    if (!this.isValid() || normalizedUnit === 'millisecond') {
+      return this.clone();
     }
-
+    const step: Record<string, [number, string]> = {
+      year: [1, 'year'],
+      quarter: [3, 'month'],
+      month: [1, 'month'],
+      week: [1, 'week'],
+      isoWeek: [1, 'week'],
+      day: [1, 'day'],
+      hour: [1, 'hour'],
+      minute: [1, 'minute'],
+      second: [1, 'second'],
+    };
+    const [amount, addUnit] = step[normalizedUnit];
+    const start = this.startOf(normalizedUnit) as unknown as KairosCore;
+    let next: KairosCore;
+    if (normalizedUnit === 'hour' || normalizedUnit === 'minute' || normalizedUnit === 'second') {
+      next = start.add(amount, addUnit) as unknown as KairosCore;
+    } else {
+      // Calendar units: compute the next start from calendar components so that
+      // DST changes inside the unit do not shift the boundary.
+      const p = start.parts;
+      const nextParts =
+        addUnit === 'year'
+          ? [p.year + 1, 0, 1]
+          : addUnit === 'month'
+            ? [p.year, p.month + amount, 1]
+            : addUnit === 'week'
+              ? [p.year, p.month, p.day + 7]
+              : [p.year, p.month, p.day + 1];
+      next = start.atParts(nextParts[0], nextParts[1], nextParts[2], 0, 0, 0, 0) as any;
+    }
+    const clone = this.clone() as unknown as KairosCore;
+    clone._date = new Date(next.valueOf() - 1);
     return clone as KairosInstance;
   }
 
-  /**
-   * Checks if the date is valid.
-   * @returns True if the date is valid, false otherwise
-   * @example
-   * ```typescript
-   * const valid = kairos('2024-01-01');
-   * const invalid = kairos('invalid');
-   * console.log(valid.isValid()); // true
-   * console.log(invalid.isValid()); // false
-   * ```
-   */
+  private atParts(
+    year: number,
+    month: number,
+    day: number,
+    hour: number,
+    minute: number,
+    second: number,
+    millisecond: number
+  ): KairosInstance {
+    const clone = this.clone() as unknown as KairosCore;
+    clone._date = makeDate(this._isUTC, year, month, day, hour, minute, second, millisecond);
+    return clone as KairosInstance;
+  }
+
+  /** True unless the instance holds an Invalid Date. */
   isValid(): boolean {
     return !isNaN(this._date.getTime());
   }
 
-  /**
-   * Checks if this date is before another date.
-   * @param other - The date to compare against
-   * @returns True if this date is before the other date
-   * @example
-   * ```typescript
-   * const date1 = kairos('2024-01-01');
-   * const date2 = kairos('2024-01-02');
-   * console.log(date1.isBefore(date2)); // true
-   * console.log(date2.isBefore(date1)); // false
-   * ```
-   */
-  isBefore(other: KairosInstance): boolean {
-    return this.valueOf() < other.valueOf();
+  private toComparable(other: KairosInput): KairosCore {
+    if (other instanceof KairosCore) {
+      return other;
+    }
+    return new KairosCore(other === undefined ? NO_ARG : other, this._isUTC);
   }
 
   /**
-   * Checks if this date is after another date.
-   * @param other - The date to compare against
-   * @returns True if this date is after the other date
-   * @example
-   * ```typescript
-   * const date1 = kairos('2024-01-01');
-   * const date2 = kairos('2024-01-02');
-   * console.log(date2.isAfter(date1)); // true
-   * console.log(date1.isAfter(date2)); // false
-   * ```
+   * True if this date is before `other`. With a unit, compares at that
+   * granularity (e.g. `isBefore(x, 'day')` is true only for an earlier day).
    */
-  isAfter(other: KairosInstance): boolean {
-    return this.valueOf() > other.valueOf();
+  isBefore(other: KairosInput, unit?: string): boolean {
+    const that = this.toComparable(other);
+    if (!this.isValid() || !that.isValid()) return false;
+    if (!unit || normalizeUnit(unit) === 'millisecond') {
+      return this.valueOf() < that.valueOf();
+    }
+    return this.endOf(unit).valueOf() < that.valueOf();
+  }
+
+  /** True if this date is after `other` (optionally at a unit granularity). */
+  isAfter(other: KairosInput, unit?: string): boolean {
+    const that = this.toComparable(other);
+    if (!this.isValid() || !that.isValid()) return false;
+    if (!unit || normalizeUnit(unit) === 'millisecond') {
+      return this.valueOf() > that.valueOf();
+    }
+    return that.valueOf() < this.startOf(unit).valueOf();
+  }
+
+  /** True if both dates are equal (optionally: fall in the same unit, e.g. 'month'). */
+  isSame(other: KairosInput, unit?: string): boolean {
+    const that = this.toComparable(other);
+    if (!this.isValid() || !that.isValid()) return false;
+    if (!unit || normalizeUnit(unit) === 'millisecond') {
+      return this.valueOf() === that.valueOf();
+    }
+    const value = that.valueOf();
+    return this.startOf(unit).valueOf() <= value && value <= this.endOf(unit).valueOf();
+  }
+
+  isSameOrBefore(other: KairosInput, unit?: string): boolean {
+    return this.isSame(other, unit) || this.isBefore(other, unit);
+  }
+
+  isSameOrAfter(other: KairosInput, unit?: string): boolean {
+    return this.isSame(other, unit) || this.isAfter(other, unit);
   }
 
   /**
-   * Checks if this date is the same as another date.
-   * @param other - The date to compare against
-   * @returns True if both dates have the same timestamp
-   * @example
-   * ```typescript
-   * const date1 = kairos('2024-01-01T12:00:00');
-   * const date2 = kairos('2024-01-01T12:00:00');
-   * const date3 = kairos('2024-01-01T12:00:01');
-   * console.log(date1.isSame(date2)); // true
-   * console.log(date1.isSame(date3)); // false
-   * ```
+   * True if this date lies between `start` and `end`. `inclusivity` is one of
+   * '()' (default, exclusive), '[]', '[)' or '(]'.
    */
-  isSame(other: KairosInstance): boolean {
-    return this.valueOf() === other.valueOf();
+  isBetween(
+    start: KairosInput,
+    end: KairosInput,
+    unit?: string | null,
+    inclusivity: '()' | '[]' | '[)' | '(]' = '()'
+  ): boolean {
+    const from = this.toComparable(start);
+    const to = this.toComparable(end);
+    if (!this.isValid() || !from.isValid() || !to.isValid()) return false;
+    const u = unit || undefined;
+    const f = from as unknown as KairosInstance;
+    const t = to as unknown as KairosInstance;
+    const afterStart = inclusivity[0] === '(' ? this.isAfter(f, u) : !this.isBefore(f, u);
+    const beforeEnd = inclusivity[1] === ')' ? this.isBefore(t, u) : !this.isAfter(t, u);
+    return afterStart && beforeEnd;
   }
 
   /**
-   * Formats the date according to the specified template.
-   * @param template - Format template string. Supported tokens:
-   *   - `YYYY` - 4-digit year
-   *   - `MM` - 2-digit month (01-12)
-   *   - `DD` - 2-digit day of month (01-31)
-   *   - `HH` - 2-digit hour (00-23)
-   *   - `mm` - 2-digit minute (00-59)
-   *   - `ss` - 2-digit second (00-59)
-   * @returns Formatted date string
-   * @example
-   * ```typescript
-   * const date = kairos('2024-06-15T14:30:25');
-   * console.log(date.format());                    // '2024-06-15'
-   * console.log(date.format('YYYY-MM-DD HH:mm'));  // '2024-06-15 14:30'
-   * console.log(date.format('DD/MM/YYYY'));        // '15/06/2024'
-   * console.log(date.format('HH:mm:ss'));          // '14:30:25'
-   * ```
+   * Difference `this - other` in the given unit (default milliseconds).
+   * Results are truncated toward zero unless `asFloat` is true. Month, quarter
+   * and year differences are calendar-aware (Jan 31 -> Feb 29 is one month);
+   * day and week differences ignore DST offset changes. Returns NaN if either
+   * date is invalid.
+   */
+  diff(other: KairosInput, unit: string = 'millisecond', asFloat: boolean = false): number {
+    const that = this.toComparable(other);
+    if (!this.isValid() || !that.isValid()) {
+      return NaN;
+    }
+    const normalizedUnit = normalizeUnit(unit);
+    let output: number;
+    switch (normalizedUnit) {
+      case 'year':
+        output = monthDiff(this, that) / 12;
+        break;
+      case 'quarter':
+        output = monthDiff(this, that) / 3;
+        break;
+      case 'month':
+        output = monthDiff(this, that);
+        break;
+      case 'week':
+      case 'isoWeek':
+      case 'day': {
+        const zoneDelta = (that.offset() - this.offset()) * MS_PER_MINUTE;
+        const days = (this.valueOf() - that.valueOf() - zoneDelta) / MS_PER_DAY;
+        output = normalizedUnit === 'day' ? days : days / 7;
+        break;
+      }
+      default:
+        output = (this.valueOf() - that.valueOf()) / FIXED_UNIT_MS[normalizedUnit]!;
+    }
+    return asFloat ? output : absFloor(output);
+  }
+
+  /**
+   * Formats the date. Supports the moment.js token set (YYYY, YY, M, MM, MMM,
+   * MMMM, D, DD, Do, d, dd, ddd, dddd, H, HH, h, hh, m, mm, s, ss, SSS, A, a,
+   * Z, ZZ, X, x, Q, W, DDD, DDDD, LT, LTS, L, LL, LLL, LLLL); text inside
+   * `[brackets]` is copied literally. Month and weekday names come from the
+   * current locale (English when no locale plugin is installed).
+   * Invalid instances format as 'Invalid Date'.
    */
   format(template: string = 'YYYY-MM-DD'): string {
-    if (!this.isValid()) {
-      return 'Invalid Date';
-    }
-
-    // Use UTC methods if this is a UTC instance
-    const isUtc = (this as any)._isUTC;
-    const year = isUtc ? this._date.getUTCFullYear() : this._date.getFullYear();
-    const month = isUtc ? this._date.getUTCMonth() + 1 : this._date.getMonth() + 1;
-    const date = isUtc ? this._date.getUTCDate() : this._date.getDate();
-    const hours = isUtc ? this._date.getUTCHours() : this._date.getHours();
-    const minutes = isUtc ? this._date.getUTCMinutes() : this._date.getMinutes();
-    const seconds = isUtc ? this._date.getUTCSeconds() : this._date.getSeconds();
-
-    // Double-check for NaN values
-    if (isNaN(year) || isNaN(month) || isNaN(date)) {
-      return 'Invalid Date';
-    }
-
-    return template
-      .replace(/YYYY/g, year.toString())
-      .replace(/MM/g, month.toString().padStart(2, '0'))
-      .replace(/DD/g, date.toString().padStart(2, '0'))
-      .replace(/HH/g, hours.toString().padStart(2, '0'))
-      .replace(/mm/g, minutes.toString().padStart(2, '0'))
-      .replace(/ss/g, seconds.toString().padStart(2, '0'));
+    return formatDate(this._date, template, { utc: this._isUTC });
   }
 
-  private normalizeUnit(unit: string): string {
-    const unitMap: Record<string, string> = {
-      y: 'year',
-      year: 'year',
-      years: 'year',
-      M: 'month',
-      month: 'month',
-      months: 'month',
-      w: 'week',
-      week: 'week',
-      weeks: 'week',
-      d: 'day',
-      day: 'day',
-      days: 'day',
-      h: 'hour',
-      hour: 'hour',
-      hours: 'hour',
-      m: 'minute',
-      minute: 'minute',
-      minutes: 'minute',
-      s: 'second',
-      second: 'second',
-      seconds: 'second',
-      ms: 'millisecond',
-      millisecond: 'millisecond',
-      milliseconds: 'millisecond',
-    };
-    return unitMap[unit] || unit;
+  /** @deprecated kept for plugins that relied on it; use the exported unit aliases instead. */
+  protected normalizeUnit(unit: string): string {
+    return normalizeUnit(unit);
   }
 }
+
+/** Property names that must never be installed through `extend`/`addStatic`. */
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 /**
  * Plugin system for extending Kairos functionality.
@@ -963,34 +837,37 @@ export class PluginSystem {
   private static staticMethods: StaticMethods = {};
 
   /**
-   * Installs one or more plugins into the Kairos system.
-   * @param plugin - A single plugin or array of plugins to install
-   * @returns The Kairos static object for chaining
-   * @example
-   * ```typescript
-   * import kairos from 'kairos';
-   * import businessPlugin from 'kairos/plugins/business';
-   * import holidayPlugin from 'kairos/plugins/holidays';
-   *
-   * // Install single plugin
-   * kairos.use(businessPlugin);
-   *
-   * // Install multiple plugins
-   * kairos.use([businessPlugin, holidayPlugin]);
-   *
-   * // Now use extended functionality
-   * const date = kairos('2024-01-15');
-   * console.log(date.isBusinessDay());
-   * ```
+   * Installs one or more plugins. Accepts plugin objects or module namespace
+   * objects whose `default` export is a plugin (what `require()` returns for
+   * the ESM build), so `kairos.use(require('@oxog/kairos/plugins/...'))` works.
    */
   static use(plugin: KairosPlugin | KairosPlugin[]): KairosStatic {
     const plugins = Array.isArray(plugin) ? plugin : [plugin];
 
     for (const p of plugins) {
-      this.installPlugin(p);
+      this.installPlugin(PluginSystem.unwrap(p));
     }
 
     return kairos as KairosStatic;
+  }
+
+  private static unwrap(candidate: unknown): KairosPlugin {
+    let plugin = candidate as any;
+    if (
+      plugin &&
+      typeof plugin.install !== 'function' &&
+      plugin.default &&
+      typeof plugin.default.install === 'function'
+    ) {
+      plugin = plugin.default;
+    }
+    if (!plugin || typeof plugin.install !== 'function' || typeof plugin.name !== 'string') {
+      throwError(
+        'Invalid plugin: expected an object with a string "name" and an "install" function',
+        'INVALID_PLUGIN'
+      );
+    }
+    return plugin as KairosPlugin;
   }
 
   private static installPlugin(plugin: KairosPlugin): void {
@@ -1008,9 +885,6 @@ export class PluginSystem {
         }
       }
     }
-
-    this.plugins.set(plugin.name, plugin);
-    this.installedPlugins.add(plugin.name);
 
     const utils: PluginUtils = {
       cache: globalCache as any,
@@ -1031,20 +905,24 @@ export class PluginSystem {
     };
 
     plugin.install(kairos as KairosStatic, utils);
+
+    // Only mark as installed once install() succeeded, so a failed install can be retried.
+    this.plugins.set(plugin.name, plugin);
+    this.installedPlugins.add(plugin.name);
   }
 
   static extend(methods: ExtensionMethods): void {
-    Object.assign(this.extensionMethods, methods);
-
     for (const [name, method] of Object.entries(methods)) {
-      KairosCore.prototype[name as keyof KairosCore] = method;
+      if (FORBIDDEN_KEYS.has(name)) continue;
+      this.extensionMethods[name] = method;
+      (KairosCore.prototype as any)[name] = method;
     }
   }
 
   static addStatic(methods: StaticMethods): void {
-    Object.assign(this.staticMethods, methods);
-
     for (const [name, method] of Object.entries(methods)) {
+      if (FORBIDDEN_KEYS.has(name)) continue;
+      this.staticMethods[name] = method;
       (kairos as any)[name] = method;
     }
   }
@@ -1068,94 +946,78 @@ const NO_ARG = Symbol('NO_ARG');
 /**
  * Main Kairos function for creating date instances.
  *
- * @param input - Optional input to create date from (no arg = now, Date, number, string, or KairosInstance)
- * @returns A new KairosInstance
- *
  * @example
  * ```typescript
- * // Create from various inputs
  * const now = kairos();
  * const specific = kairos('2024-01-15');
  * const fromDate = kairos(new Date());
  * const fromTimestamp = kairos(1640995200000);
- *
- * // Use with plugins
- * import businessPlugin from 'kairos/plugins/business';
- * kairos.use(businessPlugin);
- *
- * const date = kairos('2024-01-15');
- * console.log(date.isBusinessDay());
  * ```
  */
 function kairos(input?: KairosInput): KairosInstance {
-  // Use arguments.length to distinguish kairos() from kairos(undefined)
   if (arguments.length === 0) {
     return new KairosCore(NO_ARG as any) as KairosInstance;
   }
   return new KairosCore(input) as KairosInstance;
 }
 
-// Bind plugin system methods
 (kairos as any).use = PluginSystem.use.bind(PluginSystem);
 (kairos as any).extend = PluginSystem.extend.bind(PluginSystem);
 (kairos as any).addStatic = PluginSystem.addStatic.bind(PluginSystem);
 (kairos as any).plugins = PluginSystem.plugins;
 
 /**
- * Creates a Kairos instance in UTC.
- * @param input - Input to parse as UTC date
- * @returns New KairosInstance in UTC
+ * Creates an instance in UTC mode: strings without an offset and
+ * array/object inputs are read as UTC, and getters/setters/format use UTC.
  */
 (kairos as any).utc = function (input?: KairosInput) {
-  // Handle no arguments case - return current UTC time
   if (arguments.length === 0) {
-    const instance = new KairosCore(new Date()) as any;
-    instance._isUTC = true;
-    return instance;
+    return new KairosCore(NO_ARG as any, true);
   }
-
-  let utcDate: Date;
-
-  if (
-    typeof input === 'string' &&
-    !input.endsWith('Z') &&
-    !input.includes('+') &&
-    !/[+-]\d{2}:?\d{2}$/.test(input)
-  ) {
-    // Parse as UTC by manually constructing the date components
-    const dateTimePattern = /^(\d{4})-(\d{2})-(\d{2})(?:\s+|T)(\d{2}):(\d{2})(?::(\d{2}))?$/;
-    const dateOnlyPattern = /^(\d{4})-(\d{2})-(\d{2})$/;
-
-    const match = input.match(dateTimePattern) || input.match(dateOnlyPattern);
-    if (match) {
-      const year = parseInt(match[1], 10);
-      const month = parseInt(match[2], 10) - 1; // 0-indexed
-      const day = parseInt(match[3], 10);
-      const hour = match[4] ? parseInt(match[4], 10) : 0;
-      const minute = match[5] ? parseInt(match[5], 10) : 0;
-      const second = match[6] ? parseInt(match[6], 10) : 0;
-
-      // Use Date.UTC to create UTC timestamp
-      utcDate = new Date(Date.UTC(year, month, day, hour, minute, second));
-    } else {
-      // Fall back to adding Z
-      input = input.replace(' ', 'T') + 'Z';
-      utcDate = new Date(input);
-    }
-  } else {
-    utcDate = new Date(input as any);
-  }
-
-  const instance = new KairosCore(utcDate) as any;
-  instance._isUTC = true;
-  return instance;
+  return new KairosCore(input, true);
 };
 
+/** Creates an instance from a Unix timestamp in seconds (number or numeric string). */
+(kairos as any).unix = (timestamp: number | string) => {
+  const seconds =
+    typeof timestamp === 'number'
+      ? timestamp
+      : typeof timestamp === 'string' && /^-?\d+(\.\d+)?$/.test(timestamp.trim())
+        ? Number(timestamp)
+        : NaN;
+  return new KairosCore(seconds * 1000);
+};
+
+/** True if the value is a Kairos instance. */
+(kairos as any).isKairos = (value: unknown): boolean => value instanceof KairosCore;
+
 /**
- * Creates a Kairos instance from Unix timestamp (seconds).
- * @param timestamp - Unix timestamp in seconds
- * @returns New KairosInstance
+ * Gets the current locale code, or switches to a registered locale
+ * (returns `kairos` for chaining; throws for unknown locales).
  */
-(kairos as any).unix = (timestamp: number) => new KairosCore(new Date(timestamp * 1000));
+(kairos as any).locale = function (name?: string): any {
+  if (name === undefined) {
+    return localeManager.getCurrentLocale();
+  }
+  if (localeManager.setLocale(name)) {
+    (kairos as any).currentLocale = name;
+    return kairos;
+  }
+  throwError(`Locale '${name}' not found`, 'INVALID_LOCALE');
+};
+
+/** Alias of `kairos.locale(name)`. */
+(kairos as any).setLocale = (name: string): any => (kairos as any).locale(name);
+
+/** Codes of all registered locales. */
+(kairos as any).getAvailableLocales = (): string[] => localeManager.getAvailableLocales();
+
+/** Enables/disables strict parsing (unparseable strings throw instead of becoming invalid). */
+(kairos as any).strict = (enabled?: boolean): boolean => {
+  if (enabled !== undefined) {
+    KairosCore.setStrict(enabled);
+  }
+  return KairosCore.isStrict();
+};
 
 export default kairos as KairosStatic;

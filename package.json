@@ -1,167 +1,84 @@
 {
   "name": "@oxog/kairos",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Revolutionary zero-dependency JavaScript date/time library with modular architecture and dynamic holiday system",
   "type": "module",
-  "main": "dist/index.js",
-  "module": "dist/index.mjs",
-  "types": "dist/index.d.ts",
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "unpkg": "./dist/kairos.umd.min.js",
+  "jsdelivr": "./dist/kairos.umd.min.js",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "browser": "./dist/kairos.umd.min.js",
-      "import": "./dist/index.js",
-      "require": "./dist/index.js"
-    },
-    "./plugins/*": {
-      "types": "./dist/plugins/*.d.ts",
-      "require": "./dist/plugins/*.js",
-      "import": "./dist/plugins/*.js"
-    },
-    "./plugins/business/*": {
-      "types": "./dist/plugins/business/*.d.ts",
-      "require": "./dist/plugins/business/*.js",
-      "import": "./dist/plugins/business/*.js"
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
     },
     "./plugins/locale/*": {
-      "types": "./dist/plugins/locale/*/index.d.ts",
-      "require": "./dist/plugins/locale/*/index.js",
-      "import": "./dist/plugins/locale/*/index.js"
+      "import": {
+        "types": "./dist/plugins/locale/*/index.d.ts",
+        "default": "./dist/plugins/locale/*/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/plugins/locale/*/index.d.ts",
+        "default": "./dist/cjs/plugins/locale/*/index.js"
+      }
     },
-    "./plugins/parse/*": {
-      "types": "./dist/plugins/parse/*.d.ts",
-      "require": "./dist/plugins/parse/*.js",
-      "import": "./dist/plugins/parse/*.js"
+    "./plugins/*": {
+      "import": {
+        "types": "./dist/plugins/*.d.ts",
+        "default": "./dist/plugins/*.js"
+      },
+      "require": {
+        "types": "./dist/cjs/plugins/*.d.ts",
+        "default": "./dist/cjs/plugins/*.js"
+      }
     },
-    "./plugins/holiday/*": {
-      "types": "./dist/plugins/holiday/*.d.ts",
-      "require": "./dist/plugins/holiday/*.js",
-      "import": "./dist/plugins/holiday/*.js"
-    },
-    "./plugins/calendar/*": {
-      "types": "./dist/plugins/calendar/*.d.ts",
-      "require": "./dist/plugins/calendar/*.js",
-      "import": "./dist/plugins/calendar/*.js"
-    },
-    "./plugins/duration/*": {
-      "types": "./dist/plugins/duration/*.d.ts",
-      "require": "./dist/plugins/duration/*.js",
-      "import": "./dist/plugins/duration/*.js"
-    },
-    "./plugins/relative/*": {
-      "types": "./dist/plugins/relative/*.d.ts",
-      "require": "./dist/plugins/relative/*.js",
-      "import": "./dist/plugins/relative/*.js"
-    },
-    "./plugins/timezone/*": {
-      "types": "./dist/plugins/timezone/*.d.ts",
-      "require": "./dist/plugins/timezone/*.js",
-      "import": "./dist/plugins/timezone/*.js"
-    },
-    "./plugins/range/*": {
-      "types": "./dist/plugins/range/*.d.ts",
-      "require": "./dist/plugins/range/*.js",
-      "import": "./dist/plugins/range/*.js"
-    },
-    "./plugins/fiscal/*": {
-      "types": "./dist/plugins/fiscal/*.d.ts",
-      "require": "./dist/plugins/fiscal/*.js",
-      "import": "./dist/plugins/fiscal/*.js"
-    }
+    "./package.json": "./package.json"
   },
   "files": [
-    "dist",
+    "dist/**/*.js",
+    "dist/**/*.d.ts",
+    "dist/cjs/package.json",
+    "!dist/**/*.map",
+    "!dist/browser.*",
+    "!dist/cjs/browser.*",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "scripts": {
-    "build": "npm run clean && npm run build:lib && npm run build:modern",
-    "build:lib": "tsc",
-    "build:types": "tsc --emitDeclarationOnly",
-    "build:esm": "tsc --module es2020 --outDir dist",
-    "build:cjs": "tsc --module commonjs --outDir dist/cjs",
-    "build:browser": "rollup -c",
-    "build:modern": "cross-env NODE_ENV=production rollup -c rollup.config.modern.js",
-    "build:modern:dev": "cross-env NODE_ENV=development rollup -c rollup.config.modern.js",
-    "build:modern:analyze": "cross-env ANALYZE=true NODE_ENV=production rollup -c rollup.config.modern.js",
-    "build:prod": "npm run clean && npm run build:lib && npm run build:modern && npm run build:minify",
-    "build:minify": "terser dist/index.js -o dist/index.min.js --compress --mangle",
+    "build": "npm run clean && npm run build:esm && npm run build:cjs && npm run build:browser",
+    "build:esm": "tsc -p tsconfig.json",
+    "build:cjs": "tsc -p tsconfig.cjs.json && node scripts/write-cjs-package.mjs",
+    "build:browser": "cross-env NODE_ENV=production rollup -c rollup.config.modern.js",
     "clean": "rimraf dist",
-    "test": "cross-env JEST_SILENT=true jest --config jest.config.cjs --testPathPattern=\".*\" --silent --verbose=false",
-    "test:verbose": "node tools/test-runner.cjs --verbose",
-    "test:silent": "cross-env JEST_SILENT=true jest --silent --verbose=false",
-    "test:watch": "node tools/test-runner.cjs --watch",
-    "test:coverage": "jest --coverage",
-    "test:performance": "jest --testMatch='**/performance/**/*.test.ts'",
-    "docs:build": "npm run clean && npm run docs:all && npm run build",
-    "docs:api": "node tools/api-reference.cjs",
-    "test:integration": "jest --testMatch='**/integration/**/*.test.ts'",
-    "test:unit": "jest --testMatch='**/unit/**/*.test.ts'",
-    "test:all": "npm run test:unit && npm run test:integration && npm run test:performance",
-    "test:enhanced": "jest --config jest.config.enhanced.cjs",
-    "test:quick": "node tools/test-runner.cjs --no-coverage --silent",
-    "test:unit:enhanced": "jest --config jest.config.enhanced.cjs --testPathPattern=tests/unit",
-    "test:integration:enhanced": "jest --config jest.config.enhanced.cjs --testPathPattern=tests/integration",
-    "test:performance:enhanced": "jest --config jest.config.enhanced.cjs --testPathPattern=tests/performance",
-    "coverage:analyze": "node tools/coverage-analyzer.cjs",
-    "coverage:html": "node tools/coverage-analyzer.cjs --format html",
-    "coverage:threshold": "node tools/coverage-analyzer.cjs --threshold 90",
-    "lint": "eslint src",
-    "lint:fix": "eslint src --fix",
+    "test": "jest --config jest.config.cjs",
+    "test:watch": "jest --config jest.config.cjs --watch",
+    "test:coverage": "cross-env TZ=America/New_York jest --config jest.config.cjs --coverage --testPathIgnorePatterns /node_modules/ /dist/ /tests/package/ /tests/performance/",
+    "test:tz": "node scripts/test-timezones.mjs",
+    "test:unit": "jest --config jest.config.cjs tests/unit",
+    "test:integration": "jest --config jest.config.cjs tests/integration",
+    "test:performance": "jest --config jest.config.cjs tests/performance",
+    "test:package": "node scripts/check-package.mjs",
+    "lint": "eslint src tests --max-warnings=0",
+    "lint:fix": "eslint src tests --fix",
     "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\"",
     "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\"",
-    "typecheck": "tsc --noEmit",
-    "quality": "node tools/code-quality.cjs",
-    "quality:fix": "node tools/code-quality.cjs --fix",
-    "quality:all": "node tools/code-quality.cjs --all",
-    "quality:verbose": "node tools/code-quality.cjs --verbose",
-    "quality:security": "node tools/code-quality.cjs --security",
-    "kairos": "node tools/kairos-dev.cjs",
-    "kairos:dev": "node tools/kairos-dev.cjs dev",
-    "kairos:build": "node tools/kairos-dev.cjs build",
-    "kairos:test": "node tools/kairos-dev.cjs test",
-    "kairos:quality": "node tools/kairos-dev.cjs quality",
-    "kairos:analyze": "node tools/kairos-dev.cjs analyze",
-    "kairos:setup": "node tools/kairos-dev.cjs setup",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "size": "size-limit",
-    "size:why": "size-limit --why",
-    "size:analyze": "node tools/size-analyzer.js all",
-    "size:core": "node tools/size-analyzer.js core",
-    "size:plugins": "node tools/size-analyzer.js plugins",
-    "size:build": "node tools/size-analyzer.js build",
-    "build:analyze": "node tools/build-analyzer.cjs",
-    "build:compare": "npm run build:modern && npm run size && npm run build:analyze",
-    "build:optimize": "node tools/bundle-optimizer.js --write dist/kairos.*.min.js",
-    "build:optimize:all": "npm run build:modern && npm run build:optimize && npm run size",
-    "validate-holidays": "node tools/holiday-validator.js all",
-    "validate-holidays:year": "node tools/holiday-validator.js year",
-    "validate-holidays:locale": "node tools/holiday-validator.js locale",
-    "benchmark": "node tools/benchmark.js",
-    "plugin": "node tools/plugin-builder.js",
-    "test:browser": "playwright test",
-    "test:browser:setup": "playwright install",
-    "test:cross-platform": "jest --testPathPattern='cross-platform'",
-    "check": "npm run typecheck && npm run lint && npm run test:coverage && npm run size && npm run build:compare",
-    "prepublishOnly": "npm run check && npm run build",
-    "postinstall": "node -e \"console.log('\\n🎉 Kairos installed successfully! Visit https://github.com/ersinkoc/kairos for documentation.')\"",
-    "dev": "npm run build && npm run test:watch",
-    "dev:server": "node tools/dev-server.cjs",
-    "dev:server:test": "node tools/dev-server.cjs --auto-test",
-    "dev:server:verbose": "node tools/dev-server.cjs --verbose",
-    "perf:analyze": "node tools/memory-analyzer.js",
-    "perf:test": "npm run test:performance",
-    "perf:baseline": "node -e \"import('./tools/memory-analyzer.js').then(m => { const a = new m.default(); a.runComprehensiveTests(); })\"",
-    "prepare": "husky",
-    "docs": "node tools/doc-generator.cjs",
-    "docs:watch": "node tools/doc-generator.cjs --watch",
-    "docs:verbose": "node tools/doc-generator.cjs --verbose",
-    "docs:website": "node tools/docs-website.cjs",
-    "docs:all": "npm run docs && npm run docs:api && npm run docs:website",
-    "docs:serve": "npx serve docs-site"
+    "check": "npm run lint && npm run typecheck && npm run test:coverage && npm run test:tz",
+    "prepublishOnly": "npm run check && npm run build && npm run test:package",
+    "prepare": "husky"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ersinkoc/kairos.git"
+    "url": "git+https://github.com/ersinkoc/Kairos.git"
   },
   "keywords": [
     "date",
@@ -180,9 +97,9 @@
   "author": "Ersin Koc <ersinkoc@gmail.com>",
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/ersinkoc/kairos/issues"
+    "url": "https://github.com/ersinkoc/Kairos/issues"
   },
-  "homepage": "https://github.com/ersinkoc/kairos#readme",
+  "homepage": "https://github.com/ersinkoc/Kairos#readme",
   "devDependencies": {
     "@rollup/plugin-commonjs": "^28.0.6",
     "@rollup/plugin-node-resolve": "^16.0.1",
@@ -212,7 +129,7 @@
     "ws": "^8.14.0"
   },
   "engines": {
-    "node": ">=14.0.0"
+    "node": ">=18"
   },
   "sideEffects": false,
   "lint-staged": {
@@ -229,47 +146,26 @@
   },
   "size-limit": [
     {
-      "name": "UMD Bundle (Production)",
+      "name": "UMD bundle (all plugins and locales)",
       "path": "dist/kairos.umd.min.js",
-      "limit": "60 KB"
+      "limit": "190 KB"
     },
     {
-      "name": "UMD Bundle (Gzipped)",
+      "name": "UMD bundle (gzipped)",
       "path": "dist/kairos.umd.min.js",
-      "limit": "20 KB",
+      "limit": "52 KB",
       "gzip": true
     },
     {
-      "name": "ESM Bundle (Production)",
+      "name": "ESM bundle (gzipped)",
       "path": "dist/kairos.esm.min.js",
-      "limit": "60 KB"
-    },
-    {
-      "name": "ESM Bundle (Gzipped)",
-      "path": "dist/kairos.esm.min.js",
-      "limit": "20 KB",
+      "limit": "52 KB",
       "gzip": true
     },
     {
-      "name": "Modern ES2022 Bundle",
-      "path": "dist/kairos.modern.js",
-      "limit": "55 KB"
-    },
-    {
-      "name": "Modern ES2022 Bundle (Gzipped)",
-      "path": "dist/kairos.modern.js",
-      "limit": "18 KB",
-      "gzip": true
-    },
-    {
-      "name": "IIFE Bundle (Production)",
+      "name": "IIFE bundle (gzipped)",
       "path": "dist/kairos.iife.min.js",
-      "limit": "60 KB"
-    },
-    {
-      "name": "IIFE Bundle (Gzipped)",
-      "path": "dist/kairos.iife.min.js",
-      "limit": "20 KB",
+      "limit": "52 KB",
       "gzip": true
     }
   ]

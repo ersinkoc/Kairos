@@ -120,7 +120,11 @@ describe('Memory Management System', () => {
       // Create memory pressure
       const instances = [];
       for (let i = 0; i < 100; i++) {
-        instances.push(kairos(`2024-${String((i % 12) + 1).padStart(2, '0')}-${String((i % 28) + 1).padStart(2, '0')}`));
+        instances.push(
+          kairos(
+            `2024-${String((i % 12) + 1).padStart(2, '0')}-${String((i % 28) + 1).padStart(2, '0')}`
+          )
+        );
       }
 
       const stats = KairosCore.getMemoryStats();
@@ -137,7 +141,7 @@ describe('Memory Management System', () => {
     test('should handle memory alerts', (done) => {
       // Set very low thresholds to trigger alerts
       KairosCore.enableMemoryMonitoring({
-        heapUsed: { warning: 1, critical: 2, emergency: 3 }
+        heapUsed: { warning: 1, critical: 2, emergency: 3 },
       });
 
       let alertCount = 0;
@@ -199,7 +203,11 @@ describe('Memory Management System', () => {
 
       // Create a large dataset
       for (let i = 0; i < 5000; i++) {
-        largeDataset.push(kairos(`2024-${String((i % 12) + 1).padStart(2, '0')}-${String((i % 28) + 1).padStart(2, '0')}`));
+        largeDataset.push(
+          kairos(
+            `2024-${String((i % 12) + 1).padStart(2, '0')}-${String((i % 28) + 1).padStart(2, '0')}`
+          )
+        );
       }
 
       expect(largeDataset.length).toBe(5000);
@@ -253,17 +261,23 @@ describe('Memory Management System', () => {
     });
 
     test('should handle cache overflow gracefully', () => {
-      // Create many unique dates to fill the cache
+      const baseline = process.memoryUsage().heapUsed;
+
+      // Create many dates (more than the parse cache holds)
       const uniqueDates = [];
-      for (let i = 0; i < 6000; i++) { // More than cache size
-        uniqueDates.push(kairos(`2024-01-${i % 28 + 1}`));
+      for (let i = 0; i < 6000; i++) {
+        uniqueDates.push(
+          kairos(`2024-01-${(i % 28) + 1}T00:00:${String(i % 60).padStart(2, '0')}`)
+        );
       }
 
       expect(uniqueDates.length).toBe(6000);
 
-      // Memory should remain stable despite cache overflow
-      const memoryUsed = process.memoryUsage().heapUsed;
-      expect(memoryUsed).toBeLessThan(150 * 1024 * 1024); // Less than 150MB
+      // Growth caused by the 6000 instances and the bounded cache must stay small. The
+      // absolute heap size of the Jest worker (with coverage instrumentation) is not
+      // meaningful, so only the growth is checked.
+      const growth = process.memoryUsage().heapUsed - baseline;
+      expect(growth).toBeLessThan(50 * 1024 * 1024);
     });
   });
 

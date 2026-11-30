@@ -1,4 +1,4 @@
-import { describe, test, expect, beforeEach } from '@jest/globals';
+import { describe, test, expect } from '@jest/globals';
 import kairos from '../../../src/core/plugin-system.js';
 import flexiblePlugin, { FlexibleParser } from '../../../src/plugins/parse/flexible.js';
 
@@ -87,11 +87,6 @@ describe('Flexible Parser Plugin', () => {
 
     test('should parse natural language dates', () => {
       const parser = new FlexibleParser();
-      const now = new Date();
-      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      const tomorrow = new Date(today.getTime() + 24 * 60 * 60 * 1000);
-      const yesterday = new Date(today.getTime() - 24 * 60 * 60 * 1000);
-
       expect(parser.parse('today')).not.toBeNull();
       expect(parser.parse('TODAY')).not.toBeNull();
       expect(parser.parse('Tomorrow')).not.toBeNull();
@@ -249,10 +244,9 @@ describe('Flexible Parser Plugin', () => {
 
       questionableDates.forEach((input) => {
         const resultStrict = parser.parse(input, { strict: true });
-        const resultNormal = parser.parse(input, { strict: false });
-
         expect(resultStrict).toBeNull();
         // Normal mode might still parse these
+        expect(() => parser.parse(input, { strict: false })).not.toThrow();
       });
     });
 
@@ -320,9 +314,18 @@ describe('Flexible Parser Plugin', () => {
     });
 
     test('should provide natural language shortcuts', () => {
-      const today = kairos.today();
-      const tomorrow = kairos.tomorrow();
-      const yesterday = kairos.yesterday();
+      // Fixed clock on a month boundary so the assertions are deterministic
+      jest.useFakeTimers({ now: new Date(2024, 0, 31, 12, 0, 0) });
+      let today: any;
+      let tomorrow: any;
+      let yesterday: any;
+      try {
+        today = kairos.today();
+        tomorrow = kairos.tomorrow();
+        yesterday = kairos.yesterday();
+      } finally {
+        jest.useRealTimers();
+      }
 
       expect(today).toBeDefined();
       expect(tomorrow).toBeDefined();
@@ -332,14 +335,9 @@ describe('Flexible Parser Plugin', () => {
       expect(tomorrow.format).toBeDefined();
       expect(yesterday.format).toBeDefined();
 
-      // Verify the relationships
-      const todayDate = today.toDate().getDate();
-      const tomorrowDate = tomorrow.toDate().getDate();
-      const yesterdayDate = yesterday.toDate().getDate();
-
-      // Account for month boundaries
-      expect(Math.abs(tomorrowDate - todayDate)).toBeLessThanOrEqual(1);
-      expect(Math.abs(todayDate - yesterdayDate)).toBeLessThanOrEqual(1);
+      expect(today.format('YYYY-MM-DD HH:mm')).toBe('2024-01-31 12:00');
+      expect(tomorrow.format('YYYY-MM-DD HH:mm')).toBe('2024-02-01 12:00');
+      expect(yesterday.format('YYYY-MM-DD HH:mm')).toBe('2024-01-30 12:00');
     });
   });
 

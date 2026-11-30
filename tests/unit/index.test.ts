@@ -1,29 +1,13 @@
 import kairos from '../../src/index';
 import type {
   KairosInstance,
-  KairosStatic,
   KairosInput,
-  KairosConfig,
   TimeUnit,
   KairosPlugin,
-  PluginContext,
-  PluginUtils,
-  ParsePlugin,
-  FormatPlugin,
-  LocalePlugin,
-  ExtensionMethods,
-  StaticMethods,
-  HolidayRule,
+  KairosStatic,
   FixedRule,
   NthWeekdayRule,
-  RelativeRule,
-  LunarRule,
-  EasterRule,
-  CustomRule,
   BusinessDayConfig,
-  WeekendDay,
-  FiscalConfig,
-  FiscalPeriod,
 } from '../../src/index';
 
 // Import plugins to ensure coverage
@@ -75,7 +59,8 @@ describe('Kairos Index Module', () => {
       expect(fromDate.year()).toBe(2024);
 
       const fromTimestamp = kairos(1704067200000);
-      expect(fromTimestamp.year()).toBe(2024);
+      expect(fromTimestamp.toISOString()).toBe('2024-01-01T00:00:00.000Z');
+      expect(kairos.utc(1704067200000).year()).toBe(2024);
     });
   });
 
@@ -268,34 +253,19 @@ describe('Kairos Index Module', () => {
         // Plugin types
         const plugin: KairosPlugin = {
           name: 'test',
-          install: (context: PluginContext) => {},
+          install: (_kairos: KairosStatic) => {},
         };
 
         // Holiday types
-        const fixedRule: FixedRule = {
-          type: 'fixed',
-          month: 1,
-          day: 1,
-        };
-
-        const nthWeekdayRule: NthWeekdayRule = {
-          type: 'nth-weekday',
-          month: 1,
-          weekday: 1,
-          nth: 1,
-        };
+        const fixedRule: FixedRule = { month: 1, day: 1 };
+        const nthWeekdayRule: NthWeekdayRule = { month: 1, weekday: 1, nth: 1 };
 
         // Business types
-        const businessConfig: BusinessDayConfig = {
-          weekends: [0, 6],
-          holidays: [],
-        };
+        const businessConfig: BusinessDayConfig = { weekends: [0, 6], holidays: [] };
 
-        const fiscalConfig: FiscalConfig = {
-          startMonth: 1,
-        };
-
-        return true;
+        return [instance, input, unit, plugin, fixedRule, nthWeekdayRule, businessConfig].every(
+          (value) => value !== undefined
+        );
       };
 
       expect(testTypes()).toBe(true);
@@ -450,7 +420,8 @@ describe('Kairos Index Module', () => {
     it('should handle edge cases in date arithmetic', () => {
       const leapDay = kairos('2024-02-29');
       const nextYear = leapDay.add(1, 'year');
-      expect(nextYear.format('YYYY-MM-DD')).toBe('2025-03-01'); // Leap day + 1 year = March 1st
+      // Like month arithmetic, year arithmetic clamps to the last day of the month
+      expect(nextYear.format('YYYY-MM-DD')).toBe('2025-02-28');
 
       const endOfMonth = kairos('2024-01-31');
       const nextMonth = endOfMonth.add(1, 'month');

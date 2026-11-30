@@ -55,7 +55,7 @@ describe('Comprehensive Bug Hunt - New Bugs', () => {
       const newDate = date.dayOfYear(40);
 
       expect(newDate.month()).toBe(2); // February
-      expect(newDate.date()).toBe(9);  // 9th day
+      expect(newDate.date()).toBe(9); // 9th day
     });
 
     it('should handle dayOfYear for leap years correctly', () => {
@@ -65,7 +65,7 @@ describe('Comprehensive Bug Hunt - New Bugs', () => {
       const lastDay = date.dayOfYear(366);
 
       expect(lastDay.month()).toBe(12); // December
-      expect(lastDay.date()).toBe(31);  // 31st
+      expect(lastDay.date()).toBe(31); // 31st
       expect(lastDay.year()).toBe(2024);
     });
 
@@ -76,7 +76,7 @@ describe('Comprehensive Bug Hunt - New Bugs', () => {
       const firstDay = date.dayOfYear(1);
 
       expect(firstDay.month()).toBe(1); // January
-      expect(firstDay.date()).toBe(1);  // 1st
+      expect(firstDay.date()).toBe(1); // 1st
       expect(firstDay.year()).toBe(2024);
     });
   });

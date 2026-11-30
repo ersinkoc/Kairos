@@ -229,6 +229,17 @@ class RelativeTimeCalculator {
   }
 }
 
+type CalendarFormatKey = 'sameDay' | 'nextDay' | 'nextWeek' | 'lastDay' | 'lastWeek' | 'sameElse';
+
+const CALENDAR_FORMATS: Record<CalendarFormatKey, string> = {
+  sameDay: '[Today at] LT',
+  nextDay: '[Tomorrow at] LT',
+  nextWeek: 'dddd [at] LT',
+  lastDay: '[Yesterday at] LT',
+  lastWeek: '[Last] dddd [at] LT',
+  sameElse: 'L',
+};
+
 const relativeTimePlugin: KairosPlugin = {
   name: 'relativeTime',
 
@@ -271,6 +282,36 @@ const relativeTimePlugin: KairosPlugin = {
         const calculator = new RelativeTimeCalculator();
         const value = this.valueOf() as number;
         return calculator.format(value, !withSuffix);
+      },
+
+      /**
+       * Calendar time relative to `reference` (default: now), e.g.
+       * "Today at 2:30 PM", "Yesterday at 9:00 AM", "Last Monday at 10:00 AM",
+       * "Friday at 8:00 PM" or "06/15/2024". Override any of the formats
+       * (sameDay, nextDay, nextWeek, lastDay, lastWeek, sameElse) with
+       * format templates (literal text in [brackets]).
+       */
+      calendar(reference?: any, formats?: Partial<Record<CalendarFormatKey, string>>): string {
+        if (!this.isValid()) {
+          return 'Invalid Date';
+        }
+        const ref = reference === undefined || reference === null ? kairos() : kairos(reference);
+        const days = this.startOf('day').diff(ref.startOf('day'), 'day', true);
+        const key: CalendarFormatKey =
+          days < -6
+            ? 'sameElse'
+            : days < -1
+              ? 'lastWeek'
+              : days < 0
+                ? 'lastDay'
+                : days < 1
+                  ? 'sameDay'
+                  : days < 2
+                    ? 'nextDay'
+                    : days < 7
+                      ? 'nextWeek'
+                      : 'sameElse';
+        return this.format({ ...CALENDAR_FORMATS, ...(formats || {}) }[key]);
       },
 
       // Native Intl.RelativeTimeFormat support

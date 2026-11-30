@@ -1,6 +1,7 @@
 import type { BusinessDayConfig } from '../../core/types/holiday.js';
 import type { KairosInstance } from '../../core/types/base.js';
 import type { KairosPlugin } from '../../core/types/plugin.js';
+import { defaultHolidayEngine } from '../holiday/engine.js';
 
 /**
  * Calculator for business day operations with configurable weekends and holidays.
@@ -65,12 +66,21 @@ export class BusinessDayCalculator {
    * ```
    */
   isBusinessDay(date: Date): boolean {
-    const cacheKey = date.toISOString().split('T')[0];
-    if (this.cache.has(cacheKey)) {
-      return this.cache.get(cacheKey)!;
+    if (isNaN(date.getTime())) {
+      return false;
+    }
+    // Key by the local calendar date: weekends and holidays are local-date concepts
+    // (a UTC-date key mixed up e.g. Saturday 00:30 in UTC+2 with Friday).
+    const cacheKey = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+    const cached = this.cache.get(cacheKey);
+    if (cached !== undefined) {
+      return cached;
     }
 
     const result = this.calculateIsBusinessDay(date);
+    if (this.cache.size >= 10000) {
+      this.cache.clear();
+    }
     this.cache.set(cacheKey, result);
     return result;
   }
@@ -84,12 +94,10 @@ export class BusinessDayCalculator {
 
     // Check if it's a holiday
     if (this.config.holidays && this.config.holidays.length > 0) {
-      const holidayEngine = (globalThis as any).kairos?.holidayEngine;
-      if (holidayEngine) {
-        const holidayInfo = holidayEngine.isHoliday(date, this.config.holidays);
-        if (holidayInfo) {
-          return false;
-        }
+      // Use the shared holiday engine directly (it used to be looked up on a
+      // `globalThis.kairos` that only existed in the test setup, so holidays were ignored).
+      if (defaultHolidayEngine.isHoliday(date, this.config.holidays)) {
+        return false;
       }
     }
 

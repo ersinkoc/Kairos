@@ -1,5 +1,6 @@
 import type { KairosInstance } from '../../core/types/base.js';
 import type { KairosPlugin } from '../../core/types/plugin.js';
+import { calendarDaysBetween } from '../../core/utils/date-utils.js';
 
 export interface FiscalYearConfig {
   start: number | string; // Month number (1-12) or month name
@@ -110,14 +111,14 @@ export class FiscalYearCalculator {
     const start = this.getFiscalYearStart(fiscalYear);
     const end = this.getFiscalYearEnd(fiscalYear);
 
-    return Math.floor((end.getTime() - start.getTime()) / (24 * 60 * 60 * 1000)) + 1;
+    return calendarDaysBetween(start, end) + 1;
   }
 
   getDaysInFiscalQuarter(fiscalYear: number, quarter: number): number {
     const start = this.getFiscalQuarterStart(fiscalYear, quarter);
     const end = this.getFiscalQuarterEnd(fiscalYear, quarter);
 
-    return Math.floor((end.getTime() - start.getTime()) / (24 * 60 * 60 * 1000)) + 1;
+    return calendarDaysBetween(start, end) + 1;
   }
 
   // Get fiscal week number (1-52/53)
@@ -125,8 +126,7 @@ export class FiscalYearCalculator {
     const fiscalYear = this.getFiscalYear(date);
     const fiscalYearStart = this.getFiscalYearStart(fiscalYear);
 
-    const diffTime = date.getTime() - fiscalYearStart.getTime();
-    const diffDays = Math.floor(diffTime / (24 * 60 * 60 * 1000));
+    const diffDays = calendarDaysBetween(fiscalYearStart, date);
 
     return Math.floor(diffDays / 7) + 1;
   }

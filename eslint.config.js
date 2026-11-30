@@ -28,7 +28,7 @@ export default [
       parserOptions: {
         ecmaVersion: 2020,
         sourceType: 'module',
-        project: './tsconfig.json',
+        project: './tsconfig.test.json',
       },
       globals: {
         // Node.js globals
@@ -79,6 +79,15 @@ export default [
       // General JavaScript/TypeScript rules
       'no-console': ['warn', { allow: ['warn', 'error', 'debug'] }],
       'prefer-const': 'error',
+    },
+  },
+  {
+    // Tests and benchmarks print diagnostics on purpose
+    files: ['tests/**/*.ts'],
+    rules: {
+      'no-console': 'off',
+      // Callback signatures in tests often document parameters they do not use
+      '@typescript-eslint/no-unused-vars': ['error', { args: 'none' }],
     },
   },
   // Prettier config (must be last to override other configs)

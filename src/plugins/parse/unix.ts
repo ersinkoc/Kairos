@@ -48,8 +48,9 @@ export class UnixTimestampParser {
       return null;
     }
 
-    // Check if the date is in a reasonable range (1970-2099)
-    const year = date.getFullYear();
+    // Check if the date is in a reasonable range (1970-2099, in UTC so the
+    // result does not depend on the machine's time zone)
+    const year = date.getUTCFullYear();
     if (year < 1970 || year >= 2100) {
       return null;
     }
@@ -79,7 +80,7 @@ export class UnixTimestampParser {
 
   isUnixTimestamp(input: string | number): boolean {
     if (typeof input === 'number') {
-      return input > 0 && input < 10000000000000;
+      return Number.isFinite(input) && input >= 0 && input < 10000000000000;
     }
 
     if (typeof input === 'string') {

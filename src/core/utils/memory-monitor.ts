@@ -18,6 +18,26 @@ class EventEmitter {
     return this;
   }
 
+  off(event: string | symbol, listener: (...args: any[]) => void): this {
+    const listeners = this.events.get(event);
+    if (listeners) {
+      const index = listeners.indexOf(listener);
+      if (index !== -1) {
+        listeners.splice(index, 1);
+      }
+    }
+    return this;
+  }
+
+  removeAllListeners(event?: string | symbol): this {
+    if (event === undefined) {
+      this.events.clear();
+    } else {
+      this.events.delete(event);
+    }
+    return this;
+  }
+
   emit(event: string | symbol, ...args: any[]): boolean {
     const listeners = this.events.get(event);
     if (!listeners || listeners.length === 0) {
@@ -255,6 +275,10 @@ export class MemoryMonitor extends EventEmitter {
     this.interval = setInterval(() => {
       this.monitor();
     }, this.checkInterval);
+    // Monitoring must never keep a Node.js process alive on its own.
+    if (this.interval && typeof (this.interval as any).unref === 'function') {
+      (this.interval as any).unref();
+    }
 
     this.emit('started');
   }

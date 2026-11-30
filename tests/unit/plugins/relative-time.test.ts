@@ -41,7 +41,9 @@ describe('RelativeTime Plugin', () => {
       ];
 
       tests.forEach((test) => {
-        const result = kairos().add(test.add, test.unit).fromNow(true);
+        const result = kairos()
+          .add(test.add, test.unit as any)
+          .fromNow(true);
         expect(result).toContain(test.expected);
       });
     });
@@ -182,14 +184,12 @@ describe('RelativeTime Plugin', () => {
 
   describe('Edge cases', () => {
     it('should handle very small time differences', () => {
-      const now = kairos();
       const almostNow = kairos().add(5, 'seconds');
 
       expect(almostNow.fromNow(true)).toContain('few seconds');
     });
 
     it('should handle very large time differences', () => {
-      const now = kairos();
       const farFuture = kairos().add(100, 'years');
 
       expect(farFuture.fromNow(true)).toContain('100 years');

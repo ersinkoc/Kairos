@@ -11,42 +11,33 @@ Kairos is a zero-dependency JavaScript date/time library with a modular plugin a
 ### Build Commands
 
 ```bash
-npm run build           # Clean build (library + browser bundle)
-npm run build:lib       # Build TypeScript library only
-npm run build:browser   # Build UMD browser bundle
-npm run build:prod      # Production build with minification
+npm run build          # Clean build: ESM (dist/), CommonJS (dist/cjs/) and browser bundles
+npm run build:esm      # tsc -> dist/
+npm run build:cjs      # tsc -> dist/cjs/ (+ dist/cjs/package.json with "type": "commonjs")
+npm run build:browser  # rollup UMD/IIFE/ESM bundles (src/browser.ts is the UMD/IIFE entry)
 npm run clean          # Remove dist directory
 ```
 
 ### Test Commands
 
 ```bash
-npm test               # Run all tests silently
-npm run test:verbose   # Run tests with full output
-npm run test:watch     # Run tests in watch mode
-npm run test:coverage  # Run tests with coverage report
-npm run test:unit      # Run unit tests only
-npm run test:integration # Run integration tests only
-npm run test:performance # Run performance tests only
-npm run test:all       # Run unit, integration, and performance tests sequentially
+npm test               # Jest (once)
+npm run test:coverage  # Jest with enforced coverage thresholds, TZ=America/New_York
+npm run test:tz        # Whole suite under UTC, New York, Sydney, Kolkata and London
+npm run test:package   # Pack, install and check the archive as a consumer (ESM, CJS, types)
+npm run test:unit      # Unit tests only
 ```
 
 ### Code Quality Commands
 
 ```bash
-npm run lint           # Check TypeScript files for linting errors
-npm run lint:fix       # Auto-fix linting errors where possible
-npm run format         # Format code with Prettier
-npm run format:check   # Check if code is properly formatted
-npm run typecheck      # Type-check TypeScript without emitting files
-npm run check          # Run typecheck, lint, test:coverage, and size checks
+npm run lint           # ESLint on src and tests (--max-warnings=0)
+npm run typecheck      # tsc for the library and for the tests (tsconfig.test.json)
+npm run check          # lint + typecheck + test:coverage + test:tz
 ```
 
-### Development Commands
-
-```bash
-npm run dev            # Build and run tests in watch mode
-```
+Tests must not depend on the machine's time zone. DST-specific assertions are gated on
+the active zone (see tests/unit/hardening-2026-11-30.test.ts) and run via `test:tz`.
 
 ## Architecture
 
@@ -96,7 +87,7 @@ The holiday system uses calculator strategies for different holiday types:
 - **Performance Tests** (`tests/performance/`): Benchmark critical operations
 - **Setup** (`tests/setup.ts`): Global test configuration with all plugins loaded
 - Tests use Jest with ts-jest for TypeScript support
-- Coverage thresholds: 50% minimum for all metrics
+- Coverage thresholds are enforced in jest.config.cjs
 
 ### Build Process
 
@@ -153,4 +144,4 @@ const isHoliday = kairos('2024-12-25').isHoliday();
 - `tests/setup.ts`: Test configuration and utilities
 - `jest.config.cjs`: Jest test configuration
 - `tsconfig.json`: TypeScript compiler configuration
-- `rollup.config.js`: Browser bundle configuration
+- `rollup.config.modern.js`: Browser bundle configuration

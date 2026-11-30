@@ -7,6 +7,7 @@ import kairos from '../../src/index.js';
 import { UnixTimestampParser } from '../../src/plugins/parse/unix.js';
 import { Duration } from '../../src/plugins/duration/duration.js';
 import { DateRange } from '../../src/plugins/range/range.js';
+import { RelativeCalculator } from '../../src/plugins/holiday/calculators/relative.js';
 
 describe('Bug Hunt 2025-11-06', () => {
   describe('Bug #1: Dead code in Unix timestamp parser', () => {
@@ -223,9 +224,7 @@ describe('Bug Hunt 2025-11-06', () => {
     it('should handle holiday rules with undefined name gracefully', () => {
       // This test checks that the relative calculator doesn't crash
       // when encountering a holiday with undefined name
-      const RelativeCalculator = require('../../src/plugins/holiday/calculators/relative.js').RelativeCalculator;
-
-      const calculator = new RelativeCalculator();
+      const calculator: any = new RelativeCalculator();
 
       // Set up test data with a holiday that has undefined name
       const holidays = [
@@ -244,9 +243,7 @@ describe('Bug Hunt 2025-11-06', () => {
     });
 
     it('should successfully find holidays with valid names', () => {
-      const RelativeCalculator = require('../../src/plugins/holiday/calculators/relative.js').RelativeCalculator;
-
-      const calculator = new RelativeCalculator();
+      const calculator: any = new RelativeCalculator();
 
       const holidays = [
         {

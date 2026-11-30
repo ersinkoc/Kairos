@@ -1,4 +1,10 @@
 import type { KairosPlugin, KairosStatic, KairosInstance } from '../../core/types/plugin.js';
+import {
+  calendarDaysBetween,
+  dayOfYear,
+  isoWeek,
+  isoWeekYear,
+} from '../../core/utils/date-utils.js';
 
 interface CalendarInfo {
   year: number;
@@ -22,29 +28,14 @@ class CalendarCalculator {
    * ISO weeks start on Monday and the first week contains January 4th
    */
   static getISOWeek(date: Date): number {
-    const d = new Date(date.getTime());
-    d.setHours(0, 0, 0, 0);
-
-    // Set to nearest Thursday: current date + 4 - current day number
-    // Make Sunday's day number 7
-    d.setDate(d.getDate() + 4 - (d.getDay() || 7));
-
-    // Get first day of year
-    const yearStart = new Date(d.getFullYear(), 0, 1);
-
-    // Calculate full weeks to nearest Thursday
-    const weekNumber = Math.ceil(((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
-
-    return weekNumber;
+    return isoWeek(date);
   }
 
   /**
    * Get the year for ISO week
    */
   static getISOWeekYear(date: Date): number {
-    const d = new Date(date.getTime());
-    d.setDate(d.getDate() + 4 - (d.getDay() || 7));
-    return d.getFullYear();
+    return isoWeekYear(date);
   }
 
   /**
@@ -67,8 +58,8 @@ class CalendarCalculator {
       firstWeekStart.setDate(yearStart.getDate() + daysToWeekStart - 7);
     }
 
-    // Calculate the number of days from the first week start
-    const daysDiff = Math.floor((d.getTime() - firstWeekStart.getTime()) / 86400000);
+    // Calculate the number of calendar days from the first week start (DST-safe)
+    const daysDiff = calendarDaysBetween(firstWeekStart, d);
 
     // Calculate week number
     const weekNumber = Math.floor(daysDiff / 7) + 1;
@@ -94,12 +85,7 @@ class CalendarCalculator {
    * Get day of year (1-366)
    */
   static getDayOfYear(date: Date): number {
-    // Use UTC to avoid DST issues
-    const start = new Date(Date.UTC(date.getFullYear(), 0, 1));
-    const target = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
-    const diff = target.getTime() - start.getTime();
-    const oneDay = 1000 * 60 * 60 * 24;
-    return Math.floor(diff / oneDay) + 1;
+    return dayOfYear(date);
   }
 
   /**

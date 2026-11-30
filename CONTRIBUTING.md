@@ -35,16 +35,16 @@ We appreciate your interest in contributing to Kairos! This guide will help you 
 npm test              # All tests
 npm run test:unit     # Unit tests
 npm run test:watch    # Watch mode
-npm run test:perf     # Performance tests
-npm run coverage      # Coverage report
+npm run test:performance # Performance tests
+npm run test:coverage # Coverage report (enforced thresholds, TZ=America/New_York)
+npm run test:tz       # Whole suite under several time zones
+npm run test:package  # Check the packed archive as a consumer would use it
 ```
 
 ### Building
 
 ```bash
-npm run build         # Build all formats
-npm run build:dev     # Development build
-npm run build:prod    # Production build
+npm run build         # ESM, CommonJS and browser bundles
 ```
 
 ### Code Quality
@@ -53,7 +53,8 @@ npm run build:prod    # Production build
 npm run lint          # Run ESLint
 npm run lint:fix      # Auto-fix issues
 npm run format        # Format code with Prettier
-npm run typecheck     # TypeScript validation
+npm run typecheck     # TypeScript validation (library and tests)
+npm run check         # lint + typecheck + coverage + time-zone matrix
 ```
 
 ## Contribution Guidelines

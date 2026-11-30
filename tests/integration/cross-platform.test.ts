@@ -6,12 +6,10 @@ import {
   isLinux,
   skipOnWindows,
   runOnlyOn,
-  withTimezone,
   getSystemTimezone,
   normalizePath,
   normalizeLineEndings,
   normalizeErrorMessage,
-  generateTestDates,
   logTestEnvironment,
 } from '../utils/platform';
 
@@ -102,13 +100,13 @@ describe('Cross-Platform Compatibility', () => {
         const utcTime = kairos.utc('2024-03-15 12:00:00');
         const nyTime = utcTime.tz('America/New_York');
 
-        // The tz() method interprets the time as local time in the target timezone
-        // So 12:00 UTC becomes "12:00 as if it were in New York time"
-        expect(nyTime.valueOf()).not.toBe(utcTime.valueOf());
+        // tz() returns an instance whose wall-clock fields are the time in the
+        // target zone: 12:00 UTC on 2024-03-15 is 08:00 EDT in New York ...
+        expect(nyTime.format('YYYY-MM-DD HH:mm')).toBe('2024-03-15 08:00');
 
-        // Test 2: Different timezones produce different results
+        // Test 2: ... and 12:00 GMT in London (BST starts on March 31)
         const londonTime = utcTime.tz('Europe/London');
-        expect(nyTime.valueOf()).not.toBe(londonTime.valueOf());
+        expect(londonTime.format('YYYY-MM-DD HH:mm')).toBe('2024-03-15 12:00');
 
         // Test 3: UTC conversion works
         const backToUtc = nyTime.utc();
@@ -129,9 +127,11 @@ describe('Cross-Platform Compatibility', () => {
       // Test different locales
       kairos.locale('en-US');
       expect(kairos.locale()).toBe('en-US');
+      expect(date.format('MMMM')).toBe('March');
 
       kairos.locale('de-DE');
       expect(kairos.locale()).toBe('de-DE');
+      expect(date.format('MMMM')).toBe('März');
 
       kairos.locale('ja-JP');
       expect(kairos.locale()).toBe('ja-JP');
@@ -157,7 +157,6 @@ describe('Cross-Platform Compatibility', () => {
   describe('File Path Handling', () => {
     test('should normalize paths correctly', () => {
       const unixPath = '/usr/local/bin/kairos';
-      const windowsPath = 'C:\\Users\\Test\\kairos';
 
       const normalized = normalizePath(unixPath);
 

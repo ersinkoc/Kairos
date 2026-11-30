@@ -1,10 +1,9 @@
 # Kairos
 
 [![npm version](https://img.shields.io/npm/v/@oxog/kairos.svg)](https://www.npmjs.com/package/@oxog/kairos)
-[![Build Status](https://github.com/ersinkoc/kairos/workflows/CI/badge.svg)](https://github.com/ersinkoc/kairos/actions)
-[![Coverage Status](https://codecov.io/gh/ersinkoc/kairos/branch/main/graph/badge.svg)](https://codecov.io/gh/ersinkoc/kairos)
-[![Bundle Size](https://img.shields.io/badge/bundle%20size-136KB-green.svg)](https://bundlephobia.com/package/@oxog/kairos)
-[![License](https://img.shields.io/npm/l/@oxog/kairos.svg)](https://github.com/ersinkoc/kairos/blob/main/LICENSE)
+[![Build Status](https://github.com/ersinkoc/Kairos/actions/workflows/ci.yml/badge.svg)](https://github.com/ersinkoc/Kairos/actions/workflows/ci.yml)
+[![Bundle Size](https://img.shields.io/badge/browser%20bundle-48KB%20gzip-green.svg)](https://bundlephobia.com/package/@oxog/kairos)
+[![License](https://img.shields.io/npm/l/@oxog/kairos.svg)](https://github.com/ersinkoc/Kairos/blob/main/LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-Advanced-blue.svg)](https://www.typescriptlang.org/)
 [![Tree-Shaking](https://img.shields.io/badge/Tree%20Shaking-Optimized-green.svg)](https://webpack.js.org/guides/tree-shaking/)
 
@@ -12,19 +11,17 @@
 
 ## 🌟 Key Features
 
-### 🎯 Revolutionary Architecture
+### 🎯 Architecture
 
-- **🔧 Enterprise Development Ecosystem** - Complete tooling for professional development
-- **📊 Advanced Performance Monitoring** - Real-time performance tracking and optimization
-- **🛡️ Advanced Type System** - Comprehensive TypeScript with branded types and validation
-- **🚨 Sophisticated Error Handling** - Centralized error management with recovery strategies
-- **📚 Comprehensive Documentation** - Auto-generated interactive docs with examples
-- **⚡ Modern Build Pipeline** - Multiple output formats with advanced optimization
+- **🔌 Plugin system** - Load only the plugins and locales you need
+- **🛡️ TypeScript** - Type definitions for ESM and CommonJS, branded types and validators
+- **🚨 Error handling** - Error classes, validation framework and recovery helpers
+- **📦 Multiple formats** - ESM, CommonJS, UMD/IIFE browser bundles
 
 ### 🎉 Advanced Holiday System
 
-- **10+ Locales** with built-in holiday support:
-  - 🇺🇸 **United States** - Federal holidays + 50 state holidays
+- **10 locales** with built-in holiday support:
+  - 🇺🇸 **United States** - Federal holidays + state holidays for Texas, California, Hawaii, Massachusetts and Maine
   - 🇩🇪 **Germany** - National + 16 Länder holidays
   - 🇫🇷 **France** - National + regional holidays
   - 🇪🇸 **Spain** - National + autonomous communities
@@ -44,10 +41,11 @@
 - **Zero Dependencies** - Completely self-contained with no external requirements
 - **Plugin Architecture** - Load only what you need, tree-shaking friendly
 - **Immutable API** - All operations return new instances
-- **Advanced TypeScript Support** - Full type definitions with branded types and validation
-- **Cross-Platform** - Works in Node.js 14+ and modern browsers
-- **Optimized Bundle Size** - 136KB minified, excellent performance characteristics
-- **Comprehensive Testing** - 95%+ code coverage with 459+ tests including performance benchmarks
+- **DST-correct arithmetic** - Calendar units keep the wall-clock time, hours/minutes are exact elapsed time
+- **Strict parsing** - Impossible dates (`2024-02-30`) are invalid instead of silently rolling over
+- **UTC mode** - `kairos.utc()` instances read, write and format in UTC
+- **Cross-Platform** - Node.js 18+ (ESM and CommonJS) and modern browsers
+- **Tested in several time zones** - The test suite runs under UTC, New York, Sydney, Kolkata and London
 
 ## Quick Start
 
@@ -85,31 +83,11 @@ console.log(date.isBefore(tomorrow)); // true
 console.log(date.isAfter(lastWeek)); // true
 ```
 
-## 🛠️ Development Tools
+CommonJS works too:
 
-Kairos includes an **enterprise-grade development ecosystem**:
-
-```bash
-# Development
-npm run kairos              # Unified CLI tool
-npm run dev:server          # Development server with hot reload
-npm run quality            # Code quality analysis
-npm run perf:analyze        # Performance analysis
-
-# Testing
-npm run test:enhanced       # Enhanced test runner
-npm run test:performance   # Performance benchmarks
-npm run coverage:analyze   # Detailed coverage report
-
-# Documentation
-npm run docs:all           # Generate all documentation
-npm run docs:website       # Generate interactive website
-npm run docs:api           # Generate API reference
-
-# Build & Analysis
-npm run build:modern       # Modern ES2022 build
-npm run build:optimize     # Bundle optimization
-npm run size:analyze       # Bundle size analysis
+```javascript
+const kairos = require('@oxog/kairos').default;
+kairos.use(require('@oxog/kairos/plugins/holiday/engine'));
 ```
 
 ## Core API
@@ -118,10 +96,18 @@ npm run size:analyze       # Bundle size analysis
 
 ```javascript
 kairos(); // Current date/time
-kairos('2024-06-15'); // ISO string
+kairos('2024-06-15'); // ISO date (local midnight)
+kairos('2024-06-15T14:30:00+02:00'); // ISO date-time with offset
+kairos('2024-W24-6'); // ISO week date
+kairos('2024-167'); // ISO ordinal date
 kairos(1718460600000); // Unix timestamp (ms)
-kairos([2024, 5, 15]); // Array [year, month, day]
-kairos({ year: 2024, month: 6 }); // Object
+kairos([2024, 5, 15]); // Array [year, monthIndex (0-11), day, hour, minute, second, ms]
+kairos({ year: 2024, month: 6 }); // Object (month is 1-12), June 1, 2024
+kairos.utc('2024-06-15 14:30'); // UTC mode
+kairos.unix(1718460600); // Unix timestamp (seconds)
+
+kairos('2024-02-30').isValid(); // false - impossible dates never roll over
+kairos.strict(true); // optional: throw on unparseable strings instead
 ```
 
 ### Manipulation
@@ -134,7 +120,15 @@ date.subtract(2, 'hours'); // Subtract time
 date.startOf('month'); // Beginning of month
 date.endOf('year'); // End of year
 date.clone(); // Create copy
+
+kairos('2024-01-31').add(1, 'month'); // 2024-02-29 (clamped to the month end)
+kairos('2024-02-29').add(1, 'year'); // 2025-02-28
 ```
+
+Years, quarters, months, weeks and days are calendar units: across a DST change
+`add(1, 'day')` keeps the wall-clock time (the day may be 23 or 25 hours long).
+Hours, minutes, seconds and milliseconds are exact elapsed time, so adding one
+hour during a "fall back" transition really adds 60 minutes.
 
 ### Comparison
 
@@ -145,8 +139,9 @@ const date2 = kairos('2024-06-20');
 date1.isBefore(date2); // true
 date1.isAfter(date2); // false
 date1.isSame(date2, 'month'); // true
-date1.isBetween(start, end); // Check if between
+date1.isBetween('2024-06-01', date2); // true ('()' exclusive by default; '[]', '[)', '(]')
 date1.diff(date2, 'days'); // -5
+date2.diff(date1, 'month', true); // 0.16... (fractional)
 ```
 
 ### Display
@@ -156,7 +151,8 @@ const date = kairos('2024-06-15 14:30:00');
 
 date.format('YYYY-MM-DD'); // 2024-06-15
 date.format('MMM D, YYYY h:mm A'); // Jun 15, 2024 2:30 PM
-date.toISOString(); // 2024-06-15T14:30:00.000Z
+date.format('[Today is] dddd'); // Today is Saturday
+date.toISOString(); // UTC instant, e.g. 2024-06-15T14:30:00.000Z when the machine runs in UTC
 date.valueOf(); // Unix timestamp (ms)
 date.toDate(); // JavaScript Date object
 ```
@@ -166,27 +162,28 @@ date.toDate(); // JavaScript Date object
 ### 🎊 Holiday Support & Business Days
 
 ```javascript
+const kairos = require('@oxog/kairos').default;
 const holidayEngine = require('@oxog/kairos/plugins/holiday/engine');
 const businessPlugin = require('@oxog/kairos/plugins/business/workday');
 const localeUS = require('@oxog/kairos/plugins/locale/en-US');
 const localeFR = require('@oxog/kairos/plugins/locale/fr-FR');
+const localeES = require('@oxog/kairos/plugins/locale/es-ES');
 
-kairos.use([holidayEngine, businessPlugin, localeUS, localeFR]);
+kairos.use([holidayEngine, businessPlugin, localeUS, localeFR, localeES]);
 
 // Check holidays
 const christmas = kairos('2024-12-25');
 christmas.isHoliday(); // true
 christmas.getHolidayName(); // "Christmas Day"
 
-// Get holidays for a year
+// Get holidays for a year (current locale)
 const holidays2024 = kairos.getHolidays(2024);
-// Returns array of holiday dates with names
+// Returns [{ name, date, type, ... }] sorted by date
 
 // Business days with holiday awareness
-const date = kairos('2024-12-24');
-date.isBusinessDay(); // false (Christmas Eve)
-date.nextBusinessDay(); // Skips holidays & weekends
-date.addBusinessDays(5); // Holiday-aware calculation
+christmas.isBusinessDay(); // false (holiday)
+kairos('2024-12-24').nextBusinessDay(); // 2024-12-26 (skips Christmas Day)
+kairos('2024-12-20').addBusinessDays(5); // Holiday-aware calculation
 
 // Locale-specific holidays
 kairos.locale('fr-FR');
@@ -194,9 +191,13 @@ const bastilleDay = kairos('2024-07-14');
 bastilleDay.isHoliday(); // true (Fête Nationale)
 
 // Regional holidays
-const spanishHolidays = kairos.getSpanishHolidays('cataluna');
-// Returns Catalonia-specific holidays
+const catalanHolidays = kairos().getSpanishHolidays('cataluna');
+// National + Catalonia-specific holiday rules
 ```
+
+The holiday engine includes all calculators (fixed, nth-weekday, Easter-based,
+lunar, relative, custom); observed dates that cross a year boundary (e.g. New
+Year's Day on a Saturday observed on Friday, December 31) are detected.
 
 ### Duration
 
@@ -206,7 +207,7 @@ kairos.use(durationPlugin);
 
 const duration = kairos.duration({ hours: 2, minutes: 30 });
 duration.asMinutes(); // 150
-duration.humanize(); // "3 hours"
+duration.humanize(); // "2 hours, 30 minutes"
 duration.toISOString(); // "PT2H30M"
 ```
 
@@ -219,19 +220,19 @@ kairos.use(rangePlugin);
 const range = kairos.range(start, end);
 range.contains(date); // Check if date in range
 range.overlaps(otherRange); // Check overlap
-range.duration(); // Get duration
+range.duration(); // Duration in milliseconds
 ```
 
 ### Relative Time
 
 ```javascript
-const relativePlugin = require('@oxog/kairos/plugins/relative/relative');
+const relativePlugin = require('@oxog/kairos/plugins/relative/relative-time');
 kairos.use(relativePlugin);
 
 const past = kairos().subtract(2, 'hours');
 past.fromNow(); // "2 hours ago"
 past.from(reference); // Relative to reference
-past.calendar(); // "Today at 2:30 PM"
+past.calendar(); // "Today at 2:30 PM" / "Yesterday at ..." / "Last Monday at ..."
 ```
 
 ### Timezone
@@ -241,17 +242,17 @@ const timezonePlugin = require('@oxog/kairos/plugins/timezone/timezone');
 kairos.use(timezonePlugin);
 
 const local = kairos();
-const utc = local.utc(); // Convert to UTC
-utc.local(); // Back to local
+const utc = local.utc(); // Same instant in UTC mode
+utc.local(); // Back to local mode
 local.utcOffset(); // Offset in minutes
+local.tz('Asia/Tokyo').format('HH:mm'); // Wall-clock time in Tokyo
 ```
 
 ### 🌍 Localization (10 Languages)
 
 ```javascript
-// Available locales with comprehensive holiday support
+// Available locales with holiday support
 const localeUS = require('@oxog/kairos/plugins/locale/en-US'); // 🇺🇸 United States
-const localeUK = require('@oxog/kairos/plugins/locale/en-GB'); // 🇬🇧 United Kingdom
 const localeDE = require('@oxog/kairos/plugins/locale/de-DE'); // 🇩🇪 Germany
 const localeFR = require('@oxog/kairos/plugins/locale/fr-FR'); // 🇫🇷 France
 const localeES = require('@oxog/kairos/plugins/locale/es-ES'); // 🇪🇸 Spain
@@ -262,53 +263,49 @@ const localeCN = require('@oxog/kairos/plugins/locale/zh-CN'); // 🇨🇳 China
 const localeJP = require('@oxog/kairos/plugins/locale/ja-JP'); // 🇯🇵 Japan
 const localeTR = require('@oxog/kairos/plugins/locale/tr-TR'); // 🇹🇷 Turkey
 
-// Load and use locales
-kairos.use([localeFR, localeES, localeIT]);
+// Locales register holidays, so load the holiday engine first
+kairos.use([holidayEngine, localeFR, localeES, localeIT]);
 
 // Switch between locales dynamically
-kairos.setLocale('fr-FR');
+kairos.setLocale('fr-FR'); // same as kairos.locale('fr-FR')
 const date = kairos('2024-07-14');
 date.format('LLLL'); // "dimanche 14 juillet 2024 00:00"
 date.isHoliday(); // true (Fête Nationale)
-
-// Each locale includes:
-// ✓ Translated month/weekday names
-// ✓ Date/time formatting patterns
-// ✓ National holidays with local names
-// ✓ Regional/state holidays
-// ✓ Religious and cultural observances
 ```
 
 ## Format Tokens
 
-| Token  | Output  | Description          |
-| ------ | ------- | -------------------- |
-| `YYYY` | 2024    | 4-digit year         |
-| `YY`   | 24      | 2-digit year         |
-| `MM`   | 01-12   | Month (padded)       |
-| `M`    | 1-12    | Month                |
-| `MMMM` | January | Month name           |
-| `MMM`  | Jan     | Month short          |
-| `DD`   | 01-31   | Day (padded)         |
-| `D`    | 1-31    | Day                  |
-| `dddd` | Monday  | Weekday name         |
-| `ddd`  | Mon     | Weekday short        |
-| `HH`   | 00-23   | Hour (24h, padded)   |
-| `H`    | 0-23    | Hour (24h)           |
-| `hh`   | 01-12   | Hour (12h, padded)   |
-| `h`    | 1-12    | Hour (12h)           |
-| `mm`   | 00-59   | Minutes (padded)     |
-| `m`    | 0-59    | Minutes              |
-| `ss`   | 00-59   | Seconds (padded)     |
-| `s`    | 0-59    | Seconds              |
-| `SSS`  | 000-999 | Milliseconds         |
-| `A`    | AM/PM   | Meridiem             |
-| `a`    | am/pm   | Meridiem (lowercase) |
-| `Z`    | +00:00  | Timezone offset      |
+| Token          | Output                 | Description                        |
+| -------------- | ---------------------- | ---------------------------------- |
+| `YYYY`         | 2024                   | 4-digit year                       |
+| `YY`           | 24                     | 2-digit year                       |
+| `Q`, `Qo`      | 1-4, 1st-4th           | Quarter                            |
+| `M`, `MM`      | 1-12, 01-12            | Month                              |
+| `MMM`, `MMMM`  | Jan, January           | Month name (current locale)        |
+| `D`, `DD`      | 1-31, 01-31            | Day of month                       |
+| `Do`           | 1st-31st               | Day of month with ordinal          |
+| `DDD`, `DDDD`  | 1-366, 001-366         | Day of year                        |
+| `d`            | 0-6                    | Day of week (Sunday = 0)           |
+| `dd`, `ddd`, `dddd` | Mo, Mon, Monday   | Weekday name (current locale)      |
+| `W`, `WW`      | 1-53, 01-53            | ISO week (`w`, `ww` are aliases)   |
+| `GGGG`         | 2024                   | ISO week-numbering year            |
+| `H`, `HH`      | 0-23, 00-23            | Hour (24h)                         |
+| `h`, `hh`      | 1-12, 01-12            | Hour (12h)                         |
+| `m`, `mm`      | 0-59, 00-59            | Minutes                            |
+| `s`, `ss`      | 0-59, 00-59            | Seconds                            |
+| `SSS`          | 000-999                | Milliseconds                       |
+| `A`, `a`       | AM/PM, am/pm           | Meridiem                           |
+| `Z`, `ZZ`      | +02:00, +0200          | UTC offset (+00:00 in UTC mode)    |
+| `X`, `x`       | 1718460600, ...000     | Unix timestamp (seconds, ms)       |
+| `LT`, `LTS`, `L`, `LL`, `LLL`, `LLLL` | | Localized formats              |
+| `[text]`       | text                   | Escaped literal text               |
+
+Formatting is built into the core; the `format/tokens` plugin only adds shortcuts
+such as `toLongDateString()`.
 
 ## TypeScript
 
-Kairos includes full TypeScript definitions with complete holiday support:
+Kairos includes TypeScript definitions for both the ESM and the CommonJS build:
 
 ```typescript
 import kairos, { Kairos, HolidayRule, HolidayInfo } from '@oxog/kairos';
@@ -326,187 +323,50 @@ const holidays: HolidayInfo[] = kairos.getHolidays(2024);
 ## Browser Usage
 
 ```html
-<script src="https://unpkg.com/@oxog/kairos/dist/kairos.min.js"></script>
+<script src="https://unpkg.com/@oxog/kairos/dist/kairos.umd.min.js"></script>
 <script>
   const date = kairos('2024-06-15');
   console.log(date.format('MMMM D, YYYY'));
+  kairos.use([kairos.holidayEngine, kairos.localeUS]); // bundled plugins are attached to the global
 </script>
 ```
 
 ## Examples
 
-See the `examples/` directory for detailed usage examples:
+See the `examples/` directory (run `npm run build` first):
 
 - `01-fundamentals.js` - Core concepts and basic operations
 - `02-comparison-queries.js` - Date comparisons and queries
 - `03-formatting-display.js` - Formatting options
 - `04-business-calendar.js` - Business day calculations with holiday awareness
 - `05-durations-ranges.js` - Duration and range operations
-- `06-localization.js` - Multi-locale support with 10+ languages
+- `06-localization.js` - Multi-locale support with 10 languages
 - `07-timezone-utc.js` - Timezone handling
 - `08-parsing-validation.js` - Parsing strategies
 - `09-relative-time.js` - Human-readable time
 - `10-advanced-plugins.js` - Complex scenarios
-- `test-new-locales.js` - Testing all available locales
+- `test-new-locales.mjs` - All available locales
 
-## 🎯 Performance & Quality
-
-Kairos is engineered for **enterprise-grade performance** and reliability:
-
-### Performance Optimizations
-- **🚀 LRU Caching System** - Intelligent caching for repeated operations (holidays, parsing)
-- **💾 Object Pooling** - Memory-efficient object reuse patterns
-- **⚡ Lazy Loading** - On-demand plugin and locale loading
-- **📊 Performance Monitoring** - Real-time performance tracking and optimization
-- **🔧 Bundle Optimization** - Advanced minification and tree-shaking
-
-### Quality Assurance
-- **📊 95%+ Code Coverage** - 459+ comprehensive tests with performance benchmarks
-- **🛡️ Advanced Type System** - Branded types, validation schemas, and utility types
-- **🚨 Error Handling** - Centralized error management with recovery strategies
-- **🧪 Enhanced Testing** - Unit, integration, and performance test suites
-- **📈 Memory Monitoring** - Memory leak detection and usage tracking
-- **🔄 Cross-Platform Testing** - Windows, macOS, and Linux compatibility
-
-## Testing & Quality Assurance
+## Development
 
 ```bash
-# Enhanced Testing
-npm run test:enhanced       # Enhanced test runner with monitoring
-npm run test:performance   # Comprehensive performance benchmarks
-npm run test:coverage      # Coverage analysis with detailed reporting
-npm run test:unit          # Unit tests only
-npm run test:integration   # Integration tests only
-
-# Quality Analysis
-npm run quality            # Comprehensive code quality check
-npm run quality:all        # Complete quality analysis
-npm run lint:fix           # Auto-fix linting issues
-npm run typecheck          # TypeScript validation
+npm run build          # ESM + CommonJS (tsc) and browser bundles (rollup)
+npm test               # Jest
+npm run test:coverage  # Jest with coverage thresholds (TZ=America/New_York)
+npm run test:tz        # Whole suite under UTC, New York, Sydney, Kolkata, London
+npm run lint           # ESLint (src + tests)
+npm run typecheck      # tsc for the library and the tests
+npm run test:package   # Packs the archive and checks it as a consumer (ESM, CJS, types, bundles)
+npm run check          # lint + typecheck + coverage + time-zone matrix
 ```
 
-## 🌟 Advanced Features
+## Bundle Sizes
 
-### 🔧 Enterprise Development Ecosystem
+The browser bundles contain every plugin and all locales:
 
-Kairos includes **15+ specialized development tools**:
+- `dist/kairos.umd.min.js` / `kairos.iife.min.js` / `kairos.esm.min.js`: ~177 KB minified, ~48 KB gzipped
 
-```bash
-# Unified CLI Tool
-npm run kairos                # Access all Kairos development tools
-npm run kairos dev            # Start development workflow
-npm run kairos build          # Build with optimization
-npm run kairos test           # Run enhanced test suite
-npm run kairos quality        # Comprehensive quality analysis
-
-# Development Server
-npm run dev:server            # Hot reload development server
-npm run dev:server:test       # Auto-test on file changes
-npm run dev:server:verbose    # Verbose development logging
-
-# Documentation Generation
-npm run docs                  # Generate comprehensive documentation
-npm run docs:watch           # Watch mode for documentation
-npm run docs:api             # Generate detailed API reference
-npm run docs:website         # Generate interactive documentation website
-npm run docs:serve           # Serve documentation locally
-```
-
-### 📊 Advanced Monitoring & Analysis
-
-```bash
-# Performance Analysis
-npm run perf:analyze         # Memory and performance analysis
-npm run perf:test            # Performance benchmark suite
-npm run perf:baseline        # Establish performance baseline
-
-# Build Analysis
-npm run build:analyze        # Analyze build outputs
-npm run build:compare        # Compare build performance
-npm run build:optimize      # Bundle optimization
-
-# Coverage Analysis
-npm run coverage:analyze      # Detailed coverage analysis
-npm run coverage:html         # HTML coverage reports
-npm run coverage:threshold    # Validate coverage thresholds
-
-# Bundle Analysis
-npm run size:analyze          # Analyze bundle composition
-npm run size:core             # Core bundle analysis
-npm run size:plugins          # Plugin bundle analysis
-```
-
-### 🛠️ Quality Assurance Tools
-
-```bash
-# Code Quality
-npm run quality               # Comprehensive code quality check
-npm run quality:fix           # Auto-fix quality issues
-npm run quality:all           # Complete quality analysis
-npm run quality:verbose       # Verbose quality reporting
-npm run quality:security      # Security vulnerability analysis
-
-# Build Validation
-npm run check                 # Complete project validation
-npm run lint                  # Code linting
-npm run lint:fix             # Auto-fix linting issues
-npm run format                # Code formatting
-npm run format:check          # Check formatting compliance
-```
-
-### 📚 Documentation System
-
-Kairos features a **comprehensive documentation ecosystem**:
-
-- **📖 Auto-Generated API Documentation** - 58+ API pages from source code
-- **🌐 Interactive Documentation Website** - Professional docs with search and themes
-- **🔍 Advanced Search Functionality** - Full-text search across documentation
-- **🎨 Theme Support** - Dark/light themes with system preference detection
-- **💡 Interactive Examples** - Runnable code examples with live output
-- **📊 Performance Examples** - Benchmark demonstrations and optimization guides
-
-### 🧪 Enhanced Testing Infrastructure
-
-```bash
-# Enhanced Test Runner
-npm run test:enhanced       # Enhanced test runner with monitoring
-npm run test:watch          # Watch mode with intelligent test selection
-npm run test:verbose        # Verbose test output
-npm run test:quick          # Quick test run without coverage
-
-# Specialized Test Suites
-npm run test:unit           # Unit tests only
-npm run test:integration    # Integration tests only
-npm run test:performance    # Performance benchmarks
-npm run test:coverage       # Coverage analysis
-npm run test:cross-platform # Cross-platform compatibility
-```
-
-## 📈 Bundle Performance
-
-### Optimized Bundle Sizes
-- **UMD Bundle (Minified)**: 136KB
-- **ESM Bundle (Minified)**: 136KB
-- **Modern ES2022 Bundle**: 137KB
-- **Tree-Shaking Supported**: Load only what you need
-
-### Multiple Output Formats
-- **UMD**: For browsers and Node.js compatibility
-- **ESM**: Modern ES modules with tree-shaking
-- **IIFE**: Immediately invokable function expressions
-- **Modern ES2022**: Latest JavaScript features
-
-## 🚀 Production Deployment
-
-Kairos is **production-ready** with:
-
-- ✅ **Stable Core API** - 95%+ test pass rate
-- ✅ **Comprehensive Testing** - 459+ tests including performance benchmarks
-- ✅ **Type Safety** - Advanced TypeScript with comprehensive type definitions
-- ✅ **Performance Optimized** - Efficient caching and memory management
-- ✅ **Cross-Platform Compatible** - Node.js 14+ and modern browsers
-- ✅ **Zero Dependencies** - No external dependencies required
-- ✅ **Professional Documentation** - Complete API reference and guides
+When you use the npm package with a bundler, only the modules you import are included.
 
 ## License
 
@@ -518,7 +378,5 @@ See CONTRIBUTING.md for guidelines.
 
 ## Support
 
-- **Issues**: [GitHub Issues](https://github.com/ersinkoc/kairos/issues)
-- **Documentation**: [Interactive Docs](https://kairos.js.org)
-- **API Reference**: [Complete API Documentation](https://kairos.js.org/api)
-- **Examples**: [Live Examples](https://kairos.js.org/examples)
+- **Issues**: [GitHub Issues](https://github.com/ersinkoc/Kairos/issues)
+- **Changelog**: [CHANGELOG.md](./CHANGELOG.md)

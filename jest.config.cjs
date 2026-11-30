@@ -9,7 +9,7 @@ module.exports = {
   testPathIgnorePatterns: [
     '/node_modules/',
     '/dist/',
-    '/tests/browser/' // Exclude Playwright tests
+    '/tests/package/' // Run against the packed archive by scripts/check-package.mjs
   ],
   transform: {
     '^.+\\.ts$': 'ts-jest'
@@ -17,17 +17,19 @@ module.exports = {
   collectCoverageFrom: [
     'src/**/*.ts',
     '!src/**/*.d.ts',
+    '!src/browser.ts',
     '!src/**/*.test.ts',
     '!src/**/*.spec.ts'
   ],
   coverageDirectory: 'coverage',
   coverageReporters: ['text', 'lcov', 'html'],
+  // Measured with TZ=America/New_York (npm run test:coverage); keep at or above these.
   coverageThreshold: {
     global: {
-      branches: 50,
-      functions: 50,
-      lines: 50,
-      statements: 50
+      branches: 53,
+      functions: 57,
+      lines: 71,
+      statements: 71
     }
   },
   moduleNameMapper: {

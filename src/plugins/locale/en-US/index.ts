@@ -32,7 +32,8 @@ const locale = {
     LLLL: 'dddd, MMMM D, YYYY h:mm A',
   },
   ordinal: (n: number): string => {
-    if (n >= 11 && n <= 13) return `${n}th`;
+    const mod100 = n % 100;
+    if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
     switch (n % 10) {
       case 1:
         return `${n}st`;
@@ -98,27 +99,10 @@ export default {
       },
     });
 
-    // Add static methods
-    kairos.addStatic?.({
-      locale(name?: string) {
-        if (name === undefined) {
-          return localeManager.getCurrentLocale();
-        }
+    // kairos.locale(), kairos.setLocale() and kairos.getAvailableLocales() are
+    // provided by the core and backed by the shared locale manager.
 
-        if (localeManager.setLocale(name)) {
-          kairos.currentLocale = name;
-          return kairos;
-        }
-
-        throw new Error(`Locale '${name}' not found`);
-      },
-
-      getAvailableLocales(): string[] {
-        return Object.keys(kairos.locales || {});
-      },
-    });
-
-    // Set as default locale
-    kairos.currentLocale = 'en-US';
+    // Legacy mirror of the locale manager's current locale
+    kairos.currentLocale = localeManager.getCurrentLocale();
   },
 } as KairosPlugin;

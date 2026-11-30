@@ -37,6 +37,11 @@ export interface ErrorManagerConfig {
   };
 }
 
+/** Constructor options: every section and every field is optional (merged with defaults). */
+export type ErrorManagerOptions = {
+  [K in keyof ErrorManagerConfig]?: Partial<ErrorManagerConfig[K]>;
+};
+
 // Error management result
 export interface ErrorManagerResult<T = any> {
   success: boolean;
@@ -77,7 +82,7 @@ export class ErrorManager {
   private config: ErrorManagerConfig;
   private boundaries: Map<string, ErrorBoundary> = new Map();
 
-  constructor(config?: Partial<ErrorManagerConfig>) {
+  constructor(config?: ErrorManagerOptions) {
     this.validator = globalValidator;
     this.errorHandler = globalErrorHandler;
     this.config = this.mergeConfig(config);
@@ -85,7 +90,7 @@ export class ErrorManager {
   }
 
   // Merge configuration with defaults
-  private mergeConfig(config?: Partial<ErrorManagerConfig>): ErrorManagerConfig {
+  private mergeConfig(config?: ErrorManagerOptions): ErrorManagerConfig {
     return {
       validation: {
         strict: false,
@@ -442,13 +447,21 @@ export class ErrorManager {
     timeoutMs: number,
     timeoutMessage: string
   ): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const timeoutPromise = new Promise<never>((_, reject) => {
-      setTimeout(() => {
+      timer = setTimeout(() => {
         reject(new Error(timeoutMessage));
       }, timeoutMs);
     });
 
-    return Promise.race([promise, timeoutPromise]);
+    try {
+      return await Promise.race([promise, timeoutPromise]);
+    } finally {
+      // Clear the timer so a settled operation does not keep the process alive.
+      if (timer !== undefined) {
+        clearTimeout(timer);
+      }
+    }
   }
 
   // Log error

@@ -1,4 +1,4 @@
-import type { KairosPlugin } from '../../core/types/plugin';
+import type { KairosPlugin } from '../../core/types/plugin.js';
 
 interface FiscalConfig {
   startMonth?: number; // 1-12

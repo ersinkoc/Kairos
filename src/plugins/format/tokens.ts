@@ -1,9 +1,8 @@
 import type { KairosPlugin } from '../../core/types/plugin.js';
+import { englishOrdinal, formatDate } from '../../core/format.js';
+import { dayOfYear, isoWeek } from '../../core/utils/date-utils.js';
 
 export class TokenFormatter {
-  // BUG FIX (BUG-MED-004): Cache compiled regex patterns to improve performance
-  private static regexCache = new Map<string, RegExp>();
-
   static readonly TOKENS: Record<string, (date: Date, locale?: any) => string> = {
     // Year
     YYYY: (date) => date.getFullYear().toString(),
@@ -97,12 +96,12 @@ export class TokenFormatter {
     x: (date) => date.getTime().toString(),
 
     // Week of year (simplified)
-    ww: (date) => TokenFormatter.getWeekOfYear(date).toString().padStart(2, '0'),
-    w: (date) => TokenFormatter.getWeekOfYear(date).toString(),
+    ww: (date) => isoWeek(date).toString().padStart(2, '0'),
+    w: (date) => isoWeek(date).toString(),
 
     // Day of year
-    DDD: (date) => TokenFormatter.getDayOfYear(date).toString().padStart(3, '0'),
-    DDDD: (date) => TokenFormatter.getDayOfYear(date).toString(),
+    DDDD: (date) => dayOfYear(date).toString().padStart(3, '0'),
+    DDD: (date) => dayOfYear(date).toString(),
 
     // Quarter
     Q: (date) => Math.floor(date.getMonth() / 3 + 1).toString(),
@@ -113,38 +112,15 @@ export class TokenFormatter {
     },
   };
 
+  /**
+   * Formats `date` (local time) with the shared single-pass tokenizer.
+   * When `locale` is omitted, English names are used.
+   */
   format(date: Date, template: string, locale?: any): string {
     if (!date || !template) {
       return '';
     }
-
-    // Check if date is invalid
-    if (isNaN(date.getTime())) {
-      return 'Invalid Date';
-    }
-
-    // Sort tokens by length (longest first) to avoid partial matches
-    const tokenKeys = Object.keys(TokenFormatter.TOKENS).sort((a, b) => b.length - a.length);
-
-    let result = template;
-
-    for (const token of tokenKeys) {
-      // BUG FIX (BUG-MED-004): Use cached regex instead of creating new ones
-      const regex = TokenFormatter.getOrCreateRegex(token);
-      result = result.replace(regex, TokenFormatter.TOKENS[token](date, locale));
-    }
-
-    return result;
-  }
-
-  // BUG FIX (BUG-MED-004): Get or create cached regex pattern
-  private static getOrCreateRegex(token: string): RegExp {
-    if (!TokenFormatter.regexCache.has(token)) {
-      // Escape special regex characters and use global replace without word boundaries
-      const escapedToken = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      TokenFormatter.regexCache.set(token, new RegExp(escapedToken, 'g'));
-    }
-    return TokenFormatter.regexCache.get(token)!;
+    return formatDate(date, template, { locale: locale ?? null });
   }
 
   private static getMonthName(month: number): string {
@@ -199,47 +175,7 @@ export class TokenFormatter {
   }
 
   private static getOrdinal(n: number): string {
-    if (n >= 11 && n <= 13) return `${n}th`;
-    switch (n % 10) {
-      case 1:
-        return `${n}st`;
-      case 2:
-        return `${n}nd`;
-      case 3:
-        return `${n}rd`;
-      default:
-        return `${n}th`;
-    }
-  }
-
-  private static getWeekOfYear(date: Date): number {
-    // ISO 8601 week number calculation
-    // Week 1 is the first week with a Thursday in it
-    const target = new Date(date.getTime());
-    target.setHours(0, 0, 0, 0);
-
-    // Set to nearest Thursday: current date + 4 - current day number
-    // Make Sunday's day number 7
-    const dayNumber = (target.getDay() + 6) % 7;
-    target.setDate(target.getDate() - dayNumber + 3);
-
-    // Get first Thursday of year
-    const firstThursday = new Date(target.getFullYear(), 0, 4);
-    const firstThursdayDay = (firstThursday.getDay() + 6) % 7;
-    firstThursday.setDate(firstThursday.getDate() - firstThursdayDay + 3);
-
-    // Calculate week number
-    const weekDiff = (target.getTime() - firstThursday.getTime()) / (1000 * 60 * 60 * 24 * 7);
-    return Math.floor(weekDiff) + 1;
-  }
-
-  private static getDayOfYear(date: Date): number {
-    // Use UTC to avoid DST issues
-    const start = new Date(Date.UTC(date.getFullYear(), 0, 1));
-    const target = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
-    const diff = target.getTime() - start.getTime();
-    const oneDay = 1000 * 60 * 60 * 24;
-    return Math.floor(diff / oneDay) + 1;
+    return englishOrdinal(n);
   }
 }
 
@@ -249,40 +185,9 @@ export default {
   size: 2048,
   tokens: TokenFormatter.TOKENS,
   install(kairos, _utils) {
-    const formatter = new TokenFormatter();
-
-    // Enhanced format method
+    // Formatting itself is built into the core (KairosCore#format); this plugin
+    // adds convenience shortcuts and static helpers.
     kairos.extend({
-      format(template: string = 'YYYY-MM-DD'): string {
-        // Check if the date is valid first
-        if (!this.isValid()) {
-          return 'Invalid Date';
-        }
-
-        // If this is a UTC instance and we're using basic template, use core format method
-        if ((this as any)._isUTC && /^[YMDHmsS\-: ]+$/.test(template)) {
-          // Use core format method for UTC instances with basic templates
-          const date = this.toDate();
-          const year = date.getUTCFullYear();
-          const month = date.getUTCMonth() + 1;
-          const day = date.getUTCDate();
-          const hours = date.getUTCHours();
-          const minutes = date.getUTCMinutes();
-          const seconds = date.getUTCSeconds();
-
-          return template
-            .replace(/YYYY/g, year.toString())
-            .replace(/MM/g, month.toString().padStart(2, '0'))
-            .replace(/DD/g, day.toString().padStart(2, '0'))
-            .replace(/HH/g, hours.toString().padStart(2, '0'))
-            .replace(/mm/g, minutes.toString().padStart(2, '0'))
-            .replace(/ss/g, seconds.toString().padStart(2, '0'));
-        }
-
-        const currentLocale = kairos.locales?.[kairos.currentLocale || 'en'];
-        return formatter.format(this.toDate(), template, currentLocale);
-      },
-
       // Common format shortcuts
       toDateString(): string {
         return this.format('YYYY-MM-DD');

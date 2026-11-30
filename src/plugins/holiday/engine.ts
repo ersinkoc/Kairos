@@ -8,29 +8,57 @@ import type { KairosPlugin } from '../../core/types/plugin.js';
 import { createHolidayCache } from '../../core/utils/cache.js';
 import { validateHolidayRule } from '../../core/utils/validators.js';
 import { localeManager } from '../../core/locale-manager.js';
+import { FixedCalculator } from './calculators/fixed.js';
+import { NthWeekdayCalculator } from './calculators/nth-weekday.js';
+import { EasterCalculator } from './calculators/easter.js';
+import { LunarCalculator } from './calculators/lunar.js';
+import { RelativeCalculator } from './calculators/relative.js';
+import { CustomCalculator } from './calculators/custom.js';
 
 export class HolidayEngine implements IHolidayEngine {
   private calculators = new Map<string, HolidayCalculator>();
   private cache = createHolidayCache();
-  private ruleCache = new Map<string, Map<number, Date[]>>();
+  // Keyed by rule object identity: two different rules that share a name (e.g. a
+  // user rule and a locale rule) must never share cached dates.
+  private ruleCache = new WeakMap<HolidayRule, Map<number, Date[]>>();
+  private dayIndexCache = new WeakMap<
+    HolidayRule[],
+    {
+      rules: HolidayRule[];
+      active: Array<boolean | undefined>;
+      years: Map<number, Map<string, HolidayInfo>>;
+    }
+  >();
 
   constructor() {
     this.registerCalculators();
   }
 
   private registerCalculators(): void {
-    // Calculators are registered by their respective plugins
+    // All built-in calculators are available out of the box; the calculator
+    // plugins remain usable (they simply re-register the same strategies).
+    this.calculators.set('fixed', new FixedCalculator());
+    this.calculators.set('nth-weekday', new NthWeekdayCalculator());
+    this.calculators.set('easter-based', new EasterCalculator());
+    this.calculators.set('lunar', new LunarCalculator());
+    this.calculators.set('relative', new RelativeCalculator());
+    this.calculators.set('custom', new CustomCalculator());
   }
 
-  /**
-   * Generates a unique cache key for holiday rules without names.
-   * Prevents cache collisions between different unnamed rules.
-   */
-  private generateRuleCacheKey(rule: HolidayRule): string {
-    return `${rule.type}_${JSON.stringify(rule.rule)}`;
+  private getYearCache(rule: HolidayRule): Map<number, Date[]> {
+    let yearCache = this.ruleCache.get(rule);
+    if (!yearCache) {
+      yearCache = new Map();
+      this.ruleCache.set(rule, yearCache);
+    }
+    return yearCache;
   }
 
   registerCalculator(type: string, calculator: HolidayCalculator): void {
+    if (this.calculators.get(type) !== calculator && this.calculators.has(type)) {
+      // A different strategy may produce different dates: drop cached results.
+      this.clearCache();
+    }
     this.calculators.set(type, calculator);
   }
 
@@ -40,16 +68,9 @@ export class HolidayEngine implements IHolidayEngine {
       throw new Error(`Invalid holiday rule: ${errors.join(', ')}`);
     }
 
-    // Generate unique cache key to avoid collisions for unnamed rules
-    const cacheKey = rule.name || this.generateRuleCacheKey(rule);
-
-    if (!this.ruleCache.has(cacheKey)) {
-      this.ruleCache.set(cacheKey, new Map());
-    }
-
-    const yearCache = this.ruleCache.get(cacheKey)!;
+    const yearCache = this.getYearCache(rule);
     if (yearCache.has(year)) {
-      return yearCache.get(year)!;
+      return yearCache.get(year)!.map((d) => new Date(d.getTime()));
     }
 
     const calculator = this.calculators.get(rule.type);
@@ -69,10 +90,10 @@ export class HolidayEngine implements IHolidayEngine {
       dates = this.expandDuration(dates, rule.duration);
     }
 
-    // Cache the result
+    // Cache the result (callers get copies so they cannot corrupt the cache)
     yearCache.set(year, dates);
 
-    return dates;
+    return dates.map((d) => new Date(d.getTime()));
   }
 
   private applyObservedRules(dates: Date[], observedRule: any): Date[] {
@@ -176,29 +197,64 @@ export class HolidayEngine implements IHolidayEngine {
   }
 
   isHoliday(date: Date, holidays: HolidayRule[]): HolidayInfo | null {
-    const year = date.getFullYear();
+    if (isNaN(date.getTime())) {
+      return null;
+    }
+    const info = this.getDayIndex(date.getFullYear(), holidays).get(
+      `${date.getMonth()}-${date.getDate()}`
+    );
+    if (!info) {
+      return null;
+    }
+    return { ...info, date: new Date(info.date.getTime()), regions: [...(info.regions || [])] };
+  }
 
-    for (const holiday of holidays) {
-      if (!holiday.active && holiday.active !== undefined) {
-        continue;
-      }
-
-      const holidayDates = this.calculateWithContext(holiday, year, holidays);
-
-      for (const holidayDate of holidayDates) {
-        if (this.isSameDay(date, holidayDate)) {
-          return {
-            id: holiday.id || holiday.name,
-            name: holiday.name,
-            type: holiday.type,
-            date: holidayDate,
-            regions: holiday.regions || [],
-          };
-        }
-      }
+  /**
+   * Per-year lookup table (month-day -> holiday) for a rule list. Observed dates
+   * and multi-day holidays can cross a year boundary (New Year's Day on a
+   * Saturday is observed on Friday, December 31), so the rules of the adjacent
+   * years are evaluated too. The first matching rule (in list order) wins.
+   * The table is rebuilt whenever the list or a rule's `active` flag changes.
+   */
+  private getDayIndex(year: number, holidays: HolidayRule[]): Map<string, HolidayInfo> {
+    let entry = this.dayIndexCache.get(holidays);
+    if (
+      !entry ||
+      entry.rules.length !== holidays.length ||
+      entry.rules.some((rule, i) => rule !== holidays[i] || entry!.active[i] !== rule.active)
+    ) {
+      entry = { rules: [...holidays], active: holidays.map((r) => r.active), years: new Map() };
+      this.dayIndexCache.set(holidays, entry);
     }
 
-    return null;
+    let index = entry.years.get(year);
+    if (!index) {
+      index = new Map();
+      for (const holiday of holidays) {
+        if (!holiday.active && holiday.active !== undefined) {
+          continue;
+        }
+        for (const y of [year, year - 1, year + 1]) {
+          for (const holidayDate of this.calculateWithContext(holiday, y, holidays)) {
+            if (holidayDate.getFullYear() !== year) {
+              continue;
+            }
+            const key = `${holidayDate.getMonth()}-${holidayDate.getDate()}`;
+            if (!index.has(key)) {
+              index.set(key, {
+                id: holiday.id || holiday.name,
+                name: holiday.name,
+                type: holiday.type,
+                date: holidayDate,
+                regions: holiday.regions || [],
+              });
+            }
+          }
+        }
+      }
+      entry.years.set(year, index);
+    }
+    return index;
   }
 
   getHolidaysForYear(year: number, holidays: HolidayRule[]): HolidayInfo[] {
@@ -235,16 +291,9 @@ export class HolidayEngine implements IHolidayEngine {
       throw new Error(`Invalid holiday rule: ${errors.join(', ')}`);
     }
 
-    // Generate unique cache key to avoid collisions for unnamed rules
-    const cacheKey = rule.name || this.generateRuleCacheKey(rule);
-
-    if (!this.ruleCache.has(cacheKey)) {
-      this.ruleCache.set(cacheKey, new Map());
-    }
-
-    const yearCache = this.ruleCache.get(cacheKey)!;
+    const yearCache = this.getYearCache(rule);
     if (yearCache.has(year)) {
-      return yearCache.get(year)!;
+      return yearCache.get(year)!.map((d) => new Date(d.getTime()));
     }
 
     const calculator = this.calculators.get(rule.type);
@@ -270,16 +319,17 @@ export class HolidayEngine implements IHolidayEngine {
       dates = this.expandDuration(dates, rule.duration);
     }
 
-    // Cache the result
+    // Cache the result (callers get copies so they cannot corrupt the cache)
     yearCache.set(year, dates);
 
-    return dates;
+    return dates.map((d) => new Date(d.getTime()));
   }
 
   getHolidaysInRange(start: Date, end: Date, holidays: HolidayRule[]): HolidayInfo[] {
     const result: HolidayInfo[] = [];
-    const startYear = start.getFullYear();
-    const endYear = end.getFullYear();
+    // Include adjacent years: observed/multi-day dates can cross year boundaries.
+    const startYear = start.getFullYear() - 1;
+    const endYear = end.getFullYear() + 1;
 
     for (let year = startYear; year <= endYear; year++) {
       const yearHolidays = this.getHolidaysForYear(year, holidays);
@@ -327,22 +377,16 @@ export class HolidayEngine implements IHolidayEngine {
     return prevYearHolidays[prevYearHolidays.length - 1] || null;
   }
 
-  private isSameDay(date1: Date, date2: Date): boolean {
-    return (
-      date1.getFullYear() === date2.getFullYear() &&
-      date1.getMonth() === date2.getMonth() &&
-      date1.getDate() === date2.getDate()
-    );
-  }
-
   clearCache(): void {
     this.cache.clear();
-    this.ruleCache.clear();
+    this.ruleCache = new WeakMap();
+    this.dayIndexCache = new WeakMap();
   }
 }
 
-// Global engine instance
+// Global engine instance (shared with the business-day plugin)
 const engine = new HolidayEngine();
+export { engine as defaultHolidayEngine };
 
 export default {
   name: 'holiday-engine',
@@ -358,6 +402,11 @@ export default {
       getHolidayInfo(holidays?: HolidayRule[]): HolidayInfo | null {
         const rules = holidays || localeManager.getHolidays();
         return engine.isHoliday(this.toDate(), rules);
+      },
+
+      getHolidayName(holidays?: HolidayRule[]): string | null {
+        const rules = holidays || localeManager.getHolidays();
+        return engine.isHoliday(this.toDate(), rules)?.name ?? null;
       },
 
       nextHoliday(holidays?: HolidayRule[]): any {
@@ -381,6 +430,12 @@ export default {
     kairos.addStatic?.({
       getYearHolidays(year: number, holidays: HolidayRule[]): HolidayInfo[] {
         return engine.getHolidaysForYear(year, holidays);
+      },
+
+      /** Holidays (with dates) of a year for the current locale, or for the given rules. */
+      getHolidays(year?: number, holidays?: HolidayRule[]): HolidayInfo[] {
+        const targetYear = year ?? new Date().getFullYear();
+        return engine.getHolidaysForYear(targetYear, holidays || localeManager.getHolidays());
       },
 
       getHolidaysInRange(start: any, end: any, holidays: HolidayRule[]): HolidayInfo[] {

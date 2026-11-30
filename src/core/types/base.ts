@@ -28,10 +28,28 @@ export interface KairosInstance {
   add(amount: number, unit: TimeUnit): KairosInstance;
   subtract(amount: number, unit: TimeUnit): KairosInstance;
 
-  // Comparison
-  isBefore(other: KairosInstance): boolean;
-  isAfter(other: KairosInstance): boolean;
-  isSame(other: KairosInstance): boolean;
+  // Comparison (an optional unit compares at that granularity, e.g. 'day')
+  isBefore(other: KairosInput, unit?: TimeUnit): boolean;
+  isAfter(other: KairosInput, unit?: TimeUnit): boolean;
+  isSame(other: KairosInput, unit?: TimeUnit): boolean;
+  isSameOrBefore(other: KairosInput, unit?: TimeUnit): boolean;
+  isSameOrAfter(other: KairosInput, unit?: TimeUnit): boolean;
+  isBetween(
+    start: KairosInput,
+    end: KairosInput,
+    unit?: TimeUnit | null,
+    inclusivity?: '()' | '[]' | '[)' | '(]'
+  ): boolean;
+  diff(other: KairosInput, unit?: TimeUnit, asFloat?: boolean): number;
+
+  // Start/end of unit
+  startOf(unit: TimeUnit): KairosInstance;
+  endOf(unit: TimeUnit): KairosInstance;
+
+  // Validation and conversion
+  isValid(): boolean;
+  offset(): number;
+  toJSON(): string | null;
 
   // Formatting
   format(template?: string): string;
@@ -44,15 +62,24 @@ export type TimeUnit =
   | 'year'
   | 'years'
   | 'y'
+  | 'quarter'
+  | 'quarters'
+  | 'Q'
   | 'month'
   | 'months'
   | 'M'
+  | 'isoWeek'
+  | 'isoWeeks'
+  | 'W'
   | 'week'
   | 'weeks'
   | 'w'
   | 'day'
   | 'days'
   | 'd'
+  | 'date'
+  | 'dates'
+  | 'D'
   | 'hour'
   | 'hours'
   | 'h'
@@ -77,10 +104,19 @@ export interface DateLike {
   minute?: number;
   second?: number;
   millisecond?: number;
-  date?: Date;
+  /** A Date (legacy) or the day of month (alias of `day`). */
+  date?: Date | number;
 }
 
-export type KairosInput = string | number | Date | KairosInstance | DateLike | undefined;
+export type KairosInput =
+  | string
+  | number
+  | Date
+  | number[]
+  | KairosInstance
+  | DateLike
+  | null
+  | undefined;
 
 export interface KairosPlugin {
   name: string;
@@ -94,9 +130,16 @@ export interface KairosStatic {
   (input?: KairosInput): KairosInstance;
   use(plugin: KairosPlugin | KairosPlugin[]): KairosStatic;
   extend(methods: Record<string, (...args: any[]) => any>): void;
-  locale(name?: string): string | void;
+  /** Without an argument: the current locale code. With one: switches locale and returns kairos. */
+  locale(): string;
+  locale(name: string): KairosStatic;
+  setLocale(name: string): KairosStatic;
+  getAvailableLocales(): string[];
   utc(input?: KairosInput): KairosInstance;
-  unix(timestamp: number): KairosInstance;
+  unix(timestamp: number | string): KairosInstance;
+  isKairos(value: unknown): value is KairosInstance;
+  /** Gets (and optionally sets) strict parsing mode. */
+  strict(enabled?: boolean): boolean;
 
   // Plugin registry
   plugins: Map<string, KairosPlugin>;

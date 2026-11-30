@@ -1,5 +1,11 @@
 import type { KairosInstance, TimeUnit } from '../../core/types/base.js';
 import type { KairosPlugin } from '../../core/types/plugin.js';
+import {
+  MS_PER_HOUR,
+  MS_PER_MINUTE,
+  MS_PER_SECOND,
+  setYearMonthClamped,
+} from '../../core/utils/date-utils.js';
 
 export class DateRange {
   private start: Date;
@@ -16,14 +22,20 @@ export class DateRange {
     this.end = new Date(end);
     this.unit = unit;
     this.step = step;
+    // Fail fast on unknown units (previously they made iteration loop forever).
+    this.addUnit(this.start, unit, 0);
   }
 
   *[Symbol.iterator](): Generator<Date> {
-    let current = new Date(this.start);
-
-    while (current <= this.end) {
-      yield new Date(current);
-      current = this.addUnit(current, this.unit, this.step);
+    // Each element is computed from the start (start + i * step) rather than
+    // from the previous element, so month steps from the 31st do not drift
+    // (Jan 31, Feb 29, Mar 31, ...) and DST changes do not accumulate.
+    for (let i = 0; ; i++) {
+      const current = this.addUnit(this.start, this.unit, i * this.step);
+      if (isNaN(current.getTime()) || current > this.end) {
+        return;
+      }
+      yield current;
     }
   }
 
@@ -275,43 +287,57 @@ export class DateRange {
       case 'year':
       case 'years':
       case 'y':
-        result.setFullYear(result.getFullYear() + amount);
+        setYearMonthClamped(result, false, result.getFullYear() + amount, result.getMonth());
+        break;
+      case 'quarter':
+      case 'quarters':
+      case 'Q':
+        setYearMonthClamped(result, false, result.getFullYear(), result.getMonth() + amount * 3);
         break;
       case 'month':
       case 'months':
       case 'M':
-        result.setMonth(result.getMonth() + amount);
+        setYearMonthClamped(result, false, result.getFullYear(), result.getMonth() + amount);
         break;
       case 'week':
       case 'weeks':
       case 'w':
+      case 'isoWeek':
+      case 'isoWeeks':
+      case 'W':
         result.setDate(result.getDate() + amount * 7);
         break;
       case 'day':
       case 'days':
       case 'd':
+      case 'date':
+      case 'dates':
+      case 'D':
         result.setDate(result.getDate() + amount);
         break;
+      // Sub-day units are exact elapsed time (no skipped/repeated hours at DST changes).
       case 'hour':
       case 'hours':
       case 'h':
-        result.setHours(result.getHours() + amount);
+        result.setTime(result.getTime() + amount * MS_PER_HOUR);
         break;
       case 'minute':
       case 'minutes':
       case 'm':
-        result.setMinutes(result.getMinutes() + amount);
+        result.setTime(result.getTime() + amount * MS_PER_MINUTE);
         break;
       case 'second':
       case 'seconds':
       case 's':
-        result.setSeconds(result.getSeconds() + amount);
+        result.setTime(result.getTime() + amount * MS_PER_SECOND);
         break;
       case 'millisecond':
       case 'milliseconds':
       case 'ms':
-        result.setMilliseconds(result.getMilliseconds() + amount);
+        result.setTime(result.getTime() + amount);
         break;
+      default:
+        throw new Error(`Unknown unit: ${String(unit)}`);
     }
 
     return result;

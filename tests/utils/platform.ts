@@ -1,3 +1,4 @@
+import { endianness } from 'os';
 // Platform-specific test utilities
 
 export interface PlatformInfo {
@@ -27,7 +28,7 @@ export function getPlatformInfo(): PlatformInfo {
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     locale: Intl.DateTimeFormat().resolvedOptions().locale,
     arch: process.arch,
-    endianness: require('os').endianness(),
+    endianness: endianness(),
   };
 }
 

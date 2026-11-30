@@ -85,7 +85,7 @@ export class TimezoneManager {
       hour: '2-digit',
       minute: '2-digit',
       second: '2-digit',
-      hour12: false,
+      hourCycle: 'h23',
     });
 
     const parts = formatter.formatToParts(date);
@@ -131,11 +131,11 @@ export class TimezoneManager {
     // Create a UTC timestamp for the timezone's local time
     const tzTime = Date.UTC(tzYear, tzMonth, tzDay, tzHour, tzMinute, tzSecond);
 
-    // The offset is the difference between the timezone's UTC representation and the original UTC timestamp
+    // The offset is the difference between the timezone's wall-clock time read as UTC and
+    // the instant itself (milliseconds dropped, since the wall clock has second precision).
     // Positive offset means timezone is ahead of UTC (east), negative means behind UTC (west)
-    const offset = (tzTime - date.getTime()) / (1000 * 60);
-
-    return offset;
+    const instant = date.getTime() - (((date.getTime() % 1000) + 1000) % 1000);
+    return Math.round((tzTime - instant) / (1000 * 60));
   }
 
   // Convert date to specific timezone
@@ -151,7 +151,7 @@ export class TimezoneManager {
       hour: '2-digit',
       minute: '2-digit',
       second: '2-digit',
-      hour12: false,
+      hourCycle: 'h23',
     });
 
     const parts = formatter.formatToParts(date);
@@ -215,7 +215,10 @@ export class TimezoneManager {
 
     // Create a date in UTC with these components, then adjust for the source timezone offset
     const utcDate = new Date(Date.UTC(year, month, day, hour, minute, second, ms));
-    const fromOffset = this.getOffset(utcDate, normalizedFromTz);
+    // The offset must be the one in effect at the resulting instant, not at the wall time read
+    // as UTC; resolve it in two passes so conversions near DST transitions are exact.
+    const firstGuess = utcDate.getTime() - this.getOffset(utcDate, normalizedFromTz) * 60 * 1000;
+    const fromOffset = this.getOffset(new Date(firstGuess), normalizedFromTz);
 
     // Adjust to get the correct UTC time
     const correctUTC = new Date(utcDate.getTime() - fromOffset * 60 * 1000);
@@ -308,27 +311,26 @@ export default {
         return TimezoneManager.getTimezoneInfo(this.toDate(), tz);
       },
 
-      // Convert to specific timezone
+      // Convert to a specific timezone. The result is a local-mode instance whose
+      // wall-clock fields equal the wall-clock time in `timezone` (its timestamp is
+      // shifted accordingly). 'UTC' returns a UTC-mode instance for the same instant.
       tz(timezone: string): any {
-        const converted = TimezoneManager.convertToTimezone(this.toDate(), timezone);
-        const instance = kairos(converted);
-        if (timezone === 'UTC') {
-          (instance as any)._isUTC = true;
+        if (TimezoneManager.normalizeTimezone(timezone) === 'UTC') {
+          return this.utc();
         }
-        return instance;
+        const converted = TimezoneManager.convertToTimezone(this.toDate(), timezone);
+        return kairos(converted);
       },
 
-      // Convert to UTC
+      // Same instant in UTC mode (getters, setters and format use UTC)
       utc(): any {
-        const instance = this.tz('UTC');
-        instance._isUTC = true;
-        return instance;
+        return kairos.utc(this.toDate());
       },
 
       // Get timezone offset
       utcOffset(offset?: number): number | any {
         if (offset === undefined) {
-          return -this.toDate().getTimezoneOffset();
+          return (this as any)._isUTC ? 0 : -this.toDate().getTimezoneOffset();
         }
         const current = -this.toDate().getTimezoneOffset();
         const diff = offset - current;
@@ -337,7 +339,7 @@ export default {
 
       // Check if in daylight saving time
       isDST(): boolean {
-        return TimezoneManager.isDST(this.toDate());
+        return (this as any)._isUTC ? false : TimezoneManager.isDST(this.toDate());
       },
 
       // Get timezone abbreviation
@@ -349,17 +351,9 @@ export default {
         return !!(this as any)._isUTC;
       },
 
-      // Convert to local time
+      // Same instant in local mode
       local(): any {
-        // If already in local time, return clone
-        if (!this.isUTC()) {
-          return this.clone();
-        }
-        // Convert from UTC to local time
-        // Create a new instance without the UTC flag
-        const instance = kairos(this.toDate());
-        delete (instance as any)._isUTC;
-        return instance;
+        return kairos(this.toDate());
       },
     });
 

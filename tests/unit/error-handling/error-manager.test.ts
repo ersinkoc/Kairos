@@ -5,7 +5,6 @@
 
 import {
   ErrorManager,
-  globalErrorManager,
   AdvancedValidator,
   AdvancedErrorHandler,
   ErrorBoundary,
@@ -14,14 +13,11 @@ import {
   validateWithErrorHandling,
   handleWithErrorRecovery,
   ErrorFactory,
-  InvalidDateError,
-  ValidationError
+  ValidationError,
 } from '../../../src/index.js';
 
 describe('Error Manager System', () => {
   let errorManager: ErrorManager;
-  let testValidator: AdvancedValidator;
-  let testErrorHandler: AdvancedErrorHandler;
 
   beforeEach(() => {
     errorManager = new ErrorManager({
@@ -30,24 +26,21 @@ describe('Error Manager System', () => {
         sanitize: true,
         transform: true,
         stopOnFirstError: false,
-        cacheResults: true
+        cacheResults: true,
       },
       handling: {
         enableRecovery: true,
         maxRecoveryAttempts: 3,
         enableMonitoring: true,
-        enableAlerts: true
+        enableAlerts: true,
       },
       reporting: {
         logLevel: 'error',
         includeStackTrace: true,
         includeContext: true,
-        maxHistorySize: 100
-      }
+        maxHistorySize: 100,
+      },
     });
-
-    testValidator = new AdvancedValidator();
-    testErrorHandler = new AdvancedErrorHandler();
   });
 
   afterEach(() => {
@@ -60,7 +53,7 @@ describe('Error Manager System', () => {
         name: 'test_operation',
         component: 'test',
         input: { value: 42 },
-        operation: (input) => input.value * 2
+        operation: (input) => input.value * 2,
       });
 
       expect(result.success).toBe(true);
@@ -78,7 +71,7 @@ describe('Error Manager System', () => {
         input: {},
         operation: () => {
           throw testError;
-        }
+        },
       });
 
       expect(result.success).toBe(false);
@@ -93,9 +86,9 @@ describe('Error Manager System', () => {
         component: 'test',
         timeout: 100,
         operation: async () => {
-          await new Promise(resolve => setTimeout(resolve, 200));
+          await new Promise((resolve) => setTimeout(resolve, 200));
           return 'success';
-        }
+        },
       });
 
       expect(result.success).toBe(false);
@@ -114,9 +107,9 @@ describe('Error Manager System', () => {
           month: 6,
           day: 15,
           hour: 14,
-          minute: 30
+          minute: 30,
         },
-        operation: (input) => new Date(input.year, input.month - 1, input.day)
+        operation: (input) => new Date(input.year, input.month - 1, input.day),
       });
 
       expect(result.success).toBe(true);
@@ -132,9 +125,9 @@ describe('Error Manager System', () => {
         input: {
           year: 2024,
           month: 13, // Invalid month
-          day: 15
+          day: 15,
         },
-        operation: (input) => new Date(input.year, input.month - 1, input.day)
+        operation: (input) => new Date(input.year, input.month - 1, input.day),
       });
 
       expect(result.success).toBe(false);
@@ -153,13 +146,13 @@ describe('Error Manager System', () => {
           month: 6,
           day: 15,
           hour: 14.7, // Will be transformed to 14
-          minute: 30.9 // Will be transformed to 30
+          minute: 30.9, // Will be transformed to 30
         },
         operation: (input) => ({
           ...input,
           hour: Math.floor(input.hour),
-          minute: Math.floor(input.minute)
-        })
+          minute: Math.floor(input.minute),
+        }),
       });
 
       expect(result.success).toBe(true);
@@ -182,7 +175,7 @@ describe('Error Manager System', () => {
             throw new Error('Temporary failure');
           }
           return 'success after retries';
-        }
+        },
       });
 
       // Be flexible about recovery behavior
@@ -203,7 +196,7 @@ describe('Error Manager System', () => {
         operation: () => {
           throw new Error('Persistent failure');
         },
-        fallback: (error, input) => 'fallback_value'
+        fallback: (error, input) => 'fallback_value',
       });
 
       expect(result.success).toBe(true);
@@ -218,7 +211,7 @@ describe('Error Manager System', () => {
         input: {},
         operation: () => {
           throw new Error('Persistent failure');
-        }
+        },
       });
 
       expect(result.success).toBe(false);
@@ -237,20 +230,20 @@ describe('Error Manager System', () => {
           name: 'op1',
           component: 'test',
           input: 1,
-          operation: (x: number) => x * 2
+          operation: (x: number) => x * 2,
         },
         {
           name: 'op2',
           component: 'test',
           input: 2,
-          operation: (x: number) => x * 3
+          operation: (x: number) => x * 3,
         },
         {
           name: 'op3',
           component: 'test',
           input: 3,
-          operation: (x: number) => x * 4
-        }
+          operation: (x: number) => x * 4,
+        },
       ];
 
       const results = await errorManager.executeBatch(operations, { parallel: true });
@@ -267,20 +260,20 @@ describe('Error Manager System', () => {
           name: 'op1',
           component: 'test',
           input: 1,
-          operation: (x: number) => x * 2
+          operation: (x: number) => x * 2,
         },
         {
           name: 'op2',
           component: 'test',
           input: 2,
-          operation: (x: number) => x * 3
-        }
+          operation: (x: number) => x * 3,
+        },
       ];
 
       const results = await errorManager.executeBatch(operations, { parallel: false });
 
       expect(results).toHaveLength(2);
-      expect(results.every(r => r.success)).toBe(true);
+      expect(results.every((r) => r.success)).toBe(true);
     });
 
     test('should handle batch operation failures', async () => {
@@ -289,7 +282,7 @@ describe('Error Manager System', () => {
           name: 'op1',
           component: 'test',
           input: 1,
-          operation: (x: number) => x * 2
+          operation: (x: number) => x * 2,
         },
         {
           name: 'op_failing',
@@ -297,20 +290,20 @@ describe('Error Manager System', () => {
           input: 2,
           operation: () => {
             throw new Error('Batch failure');
-          }
+          },
         },
         {
           name: 'op3',
           component: 'test',
           input: 3,
-          operation: (x: number) => x * 4
-        }
+          operation: (x: number) => x * 4,
+        },
       ];
 
       const results = await errorManager.executeBatch(operations, {
         parallel: true,
         failFast: false,
-        continueOnError: true
+        continueOnError: true,
       });
 
       expect(results).toHaveLength(3);
@@ -329,14 +322,11 @@ describe('Error Manager System', () => {
         return x / y;
       };
 
-      const safeDivide = errorManager.createSafeWrapper(
-        unsafeFunction,
-        {
-          name: 'division',
-          component: 'math',
-          fallback: (error, [x, y]) => x
-        }
-      );
+      const safeDivide = errorManager.createSafeWrapper(unsafeFunction, {
+        name: 'division',
+        component: 'math',
+        fallback: (error, [x, y]) => x,
+      });
 
       const result1 = await safeDivide(10, 2);
       expect(result1).toBe(5);
@@ -354,7 +344,7 @@ describe('Error Manager System', () => {
         component: 'stats_test',
         operation: () => {
           throw new Error('Test error 1');
-        }
+        },
       });
 
       await errorManager.execute({
@@ -362,7 +352,7 @@ describe('Error Manager System', () => {
         component: 'stats_test',
         operation: () => {
           throw new Error('Test error 2');
-        }
+        },
       });
 
       const stats = errorManager.getErrorStatistics();
@@ -375,7 +365,7 @@ describe('Error Manager System', () => {
         name: 'performance_test',
         component: 'perf_test',
         input: { value: 42 },
-        operation: (input) => input.value * 2
+        operation: (input) => input.value * 2,
       });
 
       const stats = errorManager.getErrorStatistics();
@@ -399,7 +389,7 @@ describe('Advanced Validator', () => {
       hour: 14,
       minute: 30,
       second: 45,
-      millisecond: 123
+      millisecond: 123,
     });
 
     expect(result.valid).toBe(true);
@@ -411,29 +401,33 @@ describe('Advanced Validator', () => {
     const result = validator.validate('DateComponents', {
       year: 2024,
       month: 13, // Invalid month
-      day: 32,   // Invalid day
-      hour: 25    // Invalid hour
+      day: 32, // Invalid day
+      hour: 25, // Invalid hour
     });
 
     expect(result.valid).toBe(false);
     expect(result.errors.length).toBeGreaterThan(0);
-    expect(result.errors.some(e => e.field === 'month')).toBe(true);
-    expect(result.errors.some(e => e.field === 'day')).toBe(true);
-    expect(result.errors.some(e => e.field === 'hour')).toBe(true);
+    expect(result.errors.some((e) => e.field === 'month')).toBe(true);
+    expect(result.errors.some((e) => e.field === 'day')).toBe(true);
+    expect(result.errors.some((e) => e.field === 'hour')).toBe(true);
   });
 
   test('should apply custom validation', () => {
-    const result = validator.validate('DateComponents', {
-      year: 1800, // Too old for strict mode
-      month: 6,
-      day: 15
-    }, {
-      operation: 'test',
-      strict: true
-    });
+    const result = validator.validate(
+      'DateComponents',
+      {
+        year: 1800, // Too old for strict mode
+        month: 6,
+        day: 15,
+      },
+      {
+        operation: 'test',
+        strict: true,
+      }
+    );
 
     expect(result.valid).toBe(false);
-    expect(result.errors.some(e => e.rule === 'custom')).toBe(true);
+    expect(result.errors.some((e) => e.rule === 'custom')).toBe(true);
   });
 
   test('should cache validation results', () => {
@@ -469,20 +463,16 @@ describe('Advanced Error Handler', () => {
     const context = {
       operation: 'test_recovery',
       component: 'test',
-      timestamp: new Date()
+      timestamp: new Date(),
     };
 
-    const result = await errorHandler.handleError(
-      error,
-      context,
-      () => {
-        attemptCount++;
-        if (attemptCount < 2) {
-          throw error;
-        }
-        return 'recovered';
+    const result = await errorHandler.handleError(error, context, () => {
+      attemptCount++;
+      if (attemptCount < 2) {
+        throw error;
       }
-    );
+      return 'recovered';
+    });
 
     // Be flexible about recovery behavior
     if (result.recovered) {
@@ -500,20 +490,20 @@ describe('Advanced Error Handler', () => {
     const context = {
       operation: 'parse_date',
       component: 'parser',
-      timestamp: new Date()
+      timestamp: new Date(),
     };
 
     const suggestions = errorHandler.getRecoverySuggestions(invalidDateError, context);
 
     expect(suggestions.length).toBeGreaterThan(0);
-    expect(suggestions.some(s => s.includes('date format'))).toBe(true);
+    expect(suggestions.some((s) => s.includes('date format'))).toBe(true);
   });
 
   test('should track error metrics', () => {
     const context = {
       operation: 'metrics_test',
       component: 'test',
-      timestamp: new Date()
+      timestamp: new Date(),
     };
 
     // Generate some errors
@@ -532,7 +522,7 @@ describe('Convenience Functions', () => {
       name: 'convenience_test',
       component: 'test',
       input: 42,
-      operation: (x: number) => x * 2
+      operation: (x: number) => x * 2,
     });
 
     expect(result.success).toBe(true);
@@ -543,7 +533,7 @@ describe('Convenience Functions', () => {
     const result = validateWithErrorHandling('DateComponents', {
       year: 2024,
       month: 6,
-      day: 15
+      day: 15,
     });
 
     expect(result.success).toBe(true);
@@ -555,14 +545,10 @@ describe('Convenience Functions', () => {
     const context = {
       operation: 'convenience_recovery',
       component: 'test',
-      timestamp: new Date()
+      timestamp: new Date(),
     };
 
-    const result = await handleWithErrorRecovery(
-      error,
-      context,
-      () => 'recovered_value'
-    );
+    const result = await handleWithErrorRecovery(error, context, () => 'recovered_value');
 
     // Be flexible about recovery behavior
     if (result.success) {
@@ -580,34 +566,28 @@ describe('Error Boundary', () => {
     const context = {
       operation: 'boundary_test',
       component: 'test',
-      timestamp: new Date()
+      timestamp: new Date(),
     };
 
-    const result = await boundary.execute(
-      () => 'success',
-      context
-    );
+    const result = await boundary.execute(() => 'success', context);
 
     expect(result).toBe('success');
   });
 
   test('should handle errors within boundary', async () => {
     const boundary = new ErrorBoundary({
-      fallbackComponent: (error, context) => 'fallback_result'
+      fallbackComponent: (error, context) => 'fallback_result',
     });
 
     const context = {
       operation: 'boundary_error',
       component: 'test',
-      timestamp: new Date()
+      timestamp: new Date(),
     };
 
-    const result = await boundary.execute(
-      () => {
-        throw new Error('Boundary error');
-      },
-      context
-    );
+    const result = await boundary.execute(() => {
+      throw new Error('Boundary error');
+    }, context);
 
     expect(result).toBe('fallback_result');
   });
@@ -621,8 +601,8 @@ describe('Error Monitor', () => {
       alertThresholds: {
         errorRate: 0.5, // 50% error rate for testing
         criticalErrors: 1,
-        recoveryFailureRate: 0.5
-      }
+        recoveryFailureRate: 0.5,
+      },
     });
   });
 
@@ -632,7 +612,7 @@ describe('Error Monitor', () => {
     handler['updateErrorMetrics'](new Error('Test error'), {
       operation: 'test',
       component: 'test',
-      timestamp: new Date()
+      timestamp: new Date(),
     });
 
     const alerts = monitor.checkAlerts();
@@ -650,7 +630,7 @@ describe('Error Monitor', () => {
     handler['updateErrorMetrics'](new Error('Critical error'), {
       operation: 'critical_test',
       component: 'critical',
-      timestamp: new Date()
+      timestamp: new Date(),
     });
 
     monitor.checkAlerts();

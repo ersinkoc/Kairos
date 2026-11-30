@@ -1,4 +1,25 @@
 import type { KairosPlugin } from '../../core/types/plugin.js';
+import { makeValidDate, setYearMonthClamped } from '../../core/utils/date-utils.js';
+import { parseISO8601 } from '../../core/utils/iso.js';
+
+/** Local date from components; Invalid Date when a component overflowed (e.g. Feb 30). */
+function ymd(year: number, month: number, day: number, hour = 0, minute = 0, second = 0): Date {
+  return makeValidDate(false, year, month, day, hour, minute, second) ?? new Date(NaN);
+}
+
+/** Now shifted by calendar days (keeps the wall-clock time across DST changes). */
+function shiftDays(days: number): Date {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d;
+}
+
+/** Now shifted by calendar months, clamping the day (Jan 31 - 1 month = Dec 31, Mar 31 - 1 month = Feb 29). */
+function shiftMonths(months: number): Date {
+  const d = new Date();
+  setYearMonthClamped(d, false, d.getFullYear(), d.getMonth() + months);
+  return d;
+}
 
 export class FlexibleParser {
   // Common date formats
@@ -6,28 +27,28 @@ export class FlexibleParser {
     // ISO 8601 variations
     {
       regex: /^(\d{4})-(\d{2})-(\d{2})$/,
-      parse: (m: RegExpMatchArray) => new Date(+m[1], +m[2] - 1, +m[3]),
+      parse: (m: RegExpMatchArray) => ymd(+m[1], +m[2] - 1, +m[3]),
     },
     {
       regex: /^(\d{4})\/(\d{2})\/(\d{2})$/,
-      parse: (m: RegExpMatchArray) => new Date(+m[1], +m[2] - 1, +m[3]),
+      parse: (m: RegExpMatchArray) => ymd(+m[1], +m[2] - 1, +m[3]),
     },
     {
       regex: /^(\d{4})\.(\d{2})\.(\d{2})$/,
-      parse: (m: RegExpMatchArray) => new Date(+m[1], +m[2] - 1, +m[3]),
+      parse: (m: RegExpMatchArray) => ymd(+m[1], +m[2] - 1, +m[3]),
     },
 
     // US format (MM/DD/YYYY)
     {
       regex: /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/,
-      parse: (m: RegExpMatchArray) => new Date(+m[3], +m[1] - 1, +m[2]),
+      parse: (m: RegExpMatchArray) => ymd(+m[3], +m[1] - 1, +m[2]),
       us: true,
     },
 
     // European format (DD/MM/YYYY or DD.MM.YYYY)
     {
       regex: /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/,
-      parse: (m: RegExpMatchArray) => new Date(+m[3], +m[2] - 1, +m[1]),
+      parse: (m: RegExpMatchArray) => ymd(+m[3], +m[2] - 1, +m[1]),
       european: true,
     },
 
@@ -40,43 +61,43 @@ export class FlexibleParser {
     // European format: DD-MM-YYYY (only used when options.european = true)
     {
       regex: /^(\d{1,2})-(\d{1,2})-(\d{4})$/,
-      parse: (m: RegExpMatchArray) => new Date(+m[3], +m[2] - 1, +m[1]), // European: DD-MM-YYYY
+      parse: (m: RegExpMatchArray) => ymd(+m[3], +m[2] - 1, +m[1]), // European: DD-MM-YYYY
       european: true,
     },
     // US format: MM-DD-YYYY (used when options.european = false or undefined)
     {
       regex: /^(\d{1,2})-(\d{1,2})-(\d{4})$/,
-      parse: (m: RegExpMatchArray) => new Date(+m[3], +m[1] - 1, +m[2]), // US: MM-DD-YYYY
+      parse: (m: RegExpMatchArray) => ymd(+m[3], +m[1] - 1, +m[2]), // US: MM-DD-YYYY
       us: true,
     },
 
     // With time
     {
       regex: /^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})$/,
-      parse: (m: RegExpMatchArray) => new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]),
+      parse: (m: RegExpMatchArray) => ymd(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]),
     },
     {
       regex: /^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2}):(\d{2})$/,
-      parse: (m: RegExpMatchArray) => new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]),
+      parse: (m: RegExpMatchArray) => ymd(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]),
     },
     {
       regex: /^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})$/,
-      parse: (m: RegExpMatchArray) => new Date(+m[3], +m[1] - 1, +m[2], +m[4], +m[5]),
+      parse: (m: RegExpMatchArray) => ymd(+m[3], +m[1] - 1, +m[2], +m[4], +m[5]),
     },
     {
       regex: /^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2}):(\d{2})$/,
-      parse: (m: RegExpMatchArray) => new Date(+m[3], +m[1] - 1, +m[2], +m[4], +m[5], +m[6]),
+      parse: (m: RegExpMatchArray) => ymd(+m[3], +m[1] - 1, +m[2], +m[4], +m[5], +m[6]),
     },
 
     // European date format DD.MM.YYYY with time
     {
       regex: /^(\d{1,2})\.(\d{1,2})\.(\d{4})\s+(\d{1,2}):(\d{2})$/,
-      parse: (m: RegExpMatchArray) => new Date(+m[3], +m[2] - 1, +m[1], +m[4], +m[5]),
+      parse: (m: RegExpMatchArray) => ymd(+m[3], +m[2] - 1, +m[1], +m[4], +m[5]),
       european: true,
     },
     {
       regex: /^(\d{1,2})\.(\d{1,2})\.(\d{4})\s+(\d{1,2}):(\d{2}):(\d{2})$/,
-      parse: (m: RegExpMatchArray) => new Date(+m[3], +m[2] - 1, +m[1], +m[4], +m[5], +m[6]),
+      parse: (m: RegExpMatchArray) => ymd(+m[3], +m[2] - 1, +m[1], +m[4], +m[5], +m[6]),
       european: true,
     },
 
@@ -115,27 +136,19 @@ export class FlexibleParser {
     },
     {
       regex: /^(\d+)\s+(day|days|d)\s+ago$/i,
-      parse: (m: RegExpMatchArray) => new Date(Date.now() - +m[1] * 86400000),
+      parse: (m: RegExpMatchArray) => shiftDays(-m[1]),
     },
     {
       regex: /^(\d+)\s+(week|weeks|w)\s+ago$/i,
-      parse: (m: RegExpMatchArray) => new Date(Date.now() - +m[1] * 604800000),
+      parse: (m: RegExpMatchArray) => shiftDays(-m[1] * 7),
     },
     {
       regex: /^(\d+)\s+(month|months)\s+ago$/i,
-      parse: (m: RegExpMatchArray) => {
-        const d = new Date();
-        d.setMonth(d.getMonth() - +m[1]);
-        return d;
-      },
+      parse: (m: RegExpMatchArray) => shiftMonths(-m[1]),
     },
     {
       regex: /^(\d+)\s+(year|years|yr|y)\s+ago$/i,
-      parse: (m: RegExpMatchArray) => {
-        const d = new Date();
-        d.setFullYear(d.getFullYear() - +m[1]);
-        return d;
-      },
+      parse: (m: RegExpMatchArray) => shiftMonths(-m[1] * 12),
     },
 
     // Future relative time
@@ -153,27 +166,19 @@ export class FlexibleParser {
     },
     {
       regex: /^in\s+(\d+)\s+(day|days|d)$/i,
-      parse: (m: RegExpMatchArray) => new Date(Date.now() + +m[1] * 86400000),
+      parse: (m: RegExpMatchArray) => shiftDays(+m[1]),
     },
     {
       regex: /^in\s+(\d+)\s+(week|weeks|w)$/i,
-      parse: (m: RegExpMatchArray) => new Date(Date.now() + +m[1] * 604800000),
+      parse: (m: RegExpMatchArray) => shiftDays(+m[1] * 7),
     },
     {
       regex: /^in\s+(\d+)\s+(month|months)$/i,
-      parse: (m: RegExpMatchArray) => {
-        const d = new Date();
-        d.setMonth(d.getMonth() + +m[1]);
-        return d;
-      },
+      parse: (m: RegExpMatchArray) => shiftMonths(+m[1]),
     },
     {
       regex: /^in\s+(\d+)\s+(year|years|yr|y)$/i,
-      parse: (m: RegExpMatchArray) => {
-        const d = new Date();
-        d.setFullYear(d.getFullYear() + +m[1]);
-        return d;
-      },
+      parse: (m: RegExpMatchArray) => shiftMonths(+m[1] * 12),
     },
 
     // Month names
@@ -194,7 +199,7 @@ export class FlexibleParser {
           nov: 10,
           dec: 11,
         };
-        return new Date(+m[3], months[m[1].toLowerCase()], +m[2]);
+        return ymd(+m[3], months[m[1].toLowerCase()], +m[2]);
       },
     },
     {
@@ -215,19 +220,19 @@ export class FlexibleParser {
           november: 10,
           december: 11,
         };
-        return new Date(+m[3], months[m[2].toLowerCase()], +m[1]);
+        return ymd(+m[3], months[m[2].toLowerCase()], +m[1]);
       },
     },
 
     // Special formats
     {
       regex: /^(\d{4})(\d{2})(\d{2})$/,
-      parse: (m: RegExpMatchArray) => new Date(+m[1], +m[2] - 1, +m[3]),
+      parse: (m: RegExpMatchArray) => ymd(+m[1], +m[2] - 1, +m[3]),
     }, // YYYYMMDD
     {
       regex: /^(\d{8})$/,
       parse: (m: RegExpMatchArray) =>
-        new Date(+m[1].slice(0, 4), +m[1].slice(4, 6) - 1, +m[1].slice(6, 8)),
+        ymd(+m[1].slice(0, 4), +m[1].slice(4, 6) - 1, +m[1].slice(6, 8)),
     }, // YYYYMMDD as single number
   ];
 
@@ -317,21 +322,12 @@ export class FlexibleParser {
       }
     }
 
-    // Try native Date parsing as last resort, but be more restrictive
+    // Last resort: ISO 8601 (validated, so impossible dates like 2024-02-30 are rejected
+    // instead of being rolled over by the native Date parser)
     if (!options?.strict) {
-      // Only allow native parsing for strings that look like valid dates
-      if (
-        /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z?$/.test(trimmed) ||
-        /^\d{4}-\d{2}-\d{2}(\s\d{2}:\d{2}:\d{2})?$/.test(trimmed)
-      ) {
-        const nativeDate = new Date(trimmed);
-        if (
-          !isNaN(nativeDate.getTime()) &&
-          nativeDate.getFullYear() > 1900 &&
-          nativeDate.getFullYear() < 2200
-        ) {
-          return nativeDate;
-        }
+      const iso = parseISO8601(trimmed);
+      if (iso && iso.getFullYear() > 1900 && iso.getFullYear() < 2200) {
+        return iso;
       }
     }
 

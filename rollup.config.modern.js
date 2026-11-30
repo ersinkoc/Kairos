@@ -1,10 +1,13 @@
+import { readFileSync } from 'node:fs';
 import resolve from '@rollup/plugin-node-resolve';
 import commonjs from '@rollup/plugin-commonjs';
 import typescript from '@rollup/plugin-typescript';
 import terser from '@rollup/plugin-terser';
 
+const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
+
 const banner = `/*!
- * Kairos v1.1.0
+ * Kairos v${version}
  * (c) ${new Date().getFullYear()} Ersin Koc
  * Released under the MIT License
  * https://github.com/ersinkoc/kairos
@@ -24,7 +27,6 @@ const commonPlugins = [
   }),
   resolve({
     browser: true,
-    preferBuiltins: false,
     preferBuiltins: false
   }),
   commonjs()
@@ -33,7 +35,8 @@ const commonPlugins = [
 const productionPlugins = [
   terser({
     compress: {
-      drop_console: true,
+      // Keep console.warn/error: they report memory alerts and errors to the user
+      drop_console: false,
       drop_debugger: true,
       pure_funcs: ['console.log', 'console.info', 'console.debug'],
       passes: 2,
@@ -77,15 +80,17 @@ const getPlugins = (isProd = false) => {
   return base;
 };
 
+// UMD/IIFE bundles expose the callable kairos function as the `kairos` global
+// (src/browser.ts); the ESM bundles keep the named exports of src/index.ts.
 const createConfig = (format, ext, isProd = false, additionalOptions = {}) => ({
-  input: 'src/index.ts',
+  input: format === 'umd' || format === 'iife' ? 'src/browser.ts' : 'src/index.ts',
   output: {
     file: `dist/kairos.${ext}`,
     format,
     name: format === 'umd' || format === 'iife' ? 'kairos' : undefined,
     banner,
     sourcemap: true,
-    exports: 'named',
+    exports: format === 'umd' || format === 'iife' ? 'default' : 'named',
     compact: isProd,
     ...additionalOptions
   },
@@ -128,17 +133,7 @@ export default [
       banner,
       sourcemap: true
     },
-    plugins: [
-      ...getPlugins(true),
-      typescript({
-        tsconfig: './tsconfig.json',
-        declaration: false,
-        declarationMap: false,
-        module: 'es2020',
-        target: 'es2020',
-        sourceMap: true
-      })
-    ],
+    plugins: getPlugins(true),
     external: ['events'],
     onwarn(warning, warn) {
       if (warning.code === 'THIS_IS_UNDEFINED') return;

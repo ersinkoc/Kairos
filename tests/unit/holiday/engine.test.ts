@@ -1,5 +1,5 @@
 import kairos from '../../../src/core/plugin-system.js';
-import { testDates, testHelpers, generators } from '../../setup.js';
+import { testHelpers } from '../../setup.js';
 import type { HolidayRule } from '../../../src/core/types/holiday.js';
 import { holidays as usHolidays } from '../../../src/plugins/locale/en-US/holidays.js';
 
@@ -204,7 +204,7 @@ describe('Holiday Engine', () => {
       }
 
       // Should include known holidays
-      const holidayNames = holidays2024.map((h) => h.name);
+      const holidayNames = holidays2024.map((h: any) => h.name);
       expect(holidayNames).toContain("New Year's Day");
       expect(holidayNames).toContain('Christmas Day');
       expect(holidayNames).toContain('Independence Day');
@@ -220,7 +220,7 @@ describe('Holiday Engine', () => {
       expect(rangeHolidays).toBeInstanceOf(Array);
 
       // All holidays should be within the range
-      rangeHolidays.forEach((holiday) => {
+      rangeHolidays.forEach((holiday: any) => {
         expect(holiday.date.getTime()).toBeGreaterThanOrEqual(start.valueOf());
         expect(holiday.date.getTime()).toBeLessThanOrEqual(end.valueOf());
       });
@@ -247,15 +247,9 @@ describe('Holiday Engine', () => {
     test('should cache holiday calculations', () => {
       const holidays = kairos().getHolidays();
 
-      // First calculation
-      const start1 = performance.now();
+      // Two calculations of the same year must give equal (cached) results
       const holidays2024_1 = kairos.getYearHolidays(2024, holidays);
-      const end1 = performance.now();
-
-      // Second calculation (should be faster due to caching)
-      const start2 = performance.now();
       const holidays2024_2 = kairos.getYearHolidays(2024, holidays);
-      const end2 = performance.now();
 
       expect(holidays2024_1).toEqual(holidays2024_2);
       // Cache should make it faster, but timing can be inconsistent due to system factors
@@ -295,7 +289,7 @@ describe('Holiday Engine', () => {
       const unknownRule: HolidayRule = {
         name: 'Unknown Holiday',
         type: 'unknown' as any,
-        rule: {},
+        rule: {} as any,
       };
 
       expect(() => {
@@ -315,7 +309,7 @@ describe('Holiday Engine', () => {
         expect(yearHolidays).toBeInstanceOf(Array);
 
         // All holidays should be in the correct year
-        yearHolidays.forEach((holiday) => {
+        yearHolidays.forEach((holiday: any) => {
           expect(holiday.date.getFullYear()).toBe(year);
         });
       });
@@ -323,14 +317,14 @@ describe('Holiday Engine', () => {
 
     test('should maintain holiday consistency across years', () => {
       const holidays = kairos().getHolidays();
-      const fixedHolidays = holidays.filter((h) => h.type === 'fixed');
+      const fixedHolidays = holidays.filter((h: any) => h.type === 'fixed');
 
       // Test that fixed holidays occur in the correct month
       for (let year = 2020; year <= 2024; year++) {
         const yearHolidays = kairos.getYearHolidays(year, fixedHolidays);
 
-        yearHolidays.forEach((holiday) => {
-          const rule = fixedHolidays.find((h) => h.name === holiday.name);
+        yearHolidays.forEach((holiday: any) => {
+          const rule = fixedHolidays.find((h: any) => h.name === holiday.name);
           if (rule && rule.type === 'fixed') {
             const fixedRule = rule.rule as any;
             expect(holiday.date.getMonth() + 1).toBe(fixedRule.month);

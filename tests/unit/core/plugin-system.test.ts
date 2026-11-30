@@ -1,5 +1,4 @@
 import kairos from '../../../src/core/plugin-system.js';
-import { testDates, testHelpers } from '../../setup.js';
 import type { KairosPlugin } from '../../../src/core/types/plugin.js';
 
 describe('Core Plugin System', () => {
@@ -243,9 +242,10 @@ describe('Core Plugin System', () => {
     test('should create instances from unix timestamp', () => {
       const timestamp = 1704067200; // 2024-01-01 00:00:00 UTC
       const instance = kairos.unix(timestamp);
-      expect(instance.year()).toBe(2024);
-      expect(instance.month()).toBe(1);
-      expect(instance.date()).toBe(1);
+      expect(instance.toISOString()).toBe('2024-01-01T00:00:00.000Z');
+      expect(kairos.utc(instance).year()).toBe(2024);
+      expect(kairos.utc(instance).month()).toBe(1);
+      expect(kairos.utc(instance).date()).toBe(1);
     });
   });
 

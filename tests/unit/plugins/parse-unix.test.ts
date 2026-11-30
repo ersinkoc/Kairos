@@ -1,4 +1,4 @@
-import { describe, test, expect, beforeEach } from '@jest/globals';
+import { describe, test, expect } from '@jest/globals';
 import kairos from '../../../src/core/plugin-system.js';
 import unixPlugin, { UnixTimestampParser } from '../../../src/plugins/parse/unix.js';
 
@@ -99,12 +99,12 @@ describe('Unix Timestamp Parser Plugin', () => {
       // Year 2038 problem boundary (32-bit signed integer limit)
       const year2038 = parser.parse('2147483647'); // Jan 19, 2038
       expect(year2038).not.toBeNull();
-      expect(year2038!.getFullYear()).toBe(2038);
+      expect(year2038!.getUTCFullYear()).toBe(2038);
 
       // Future dates within reasonable range
       const year2050 = parser.parse('2524608000'); // Jan 1, 2050
       expect(year2050).not.toBeNull();
-      expect(year2050!.getFullYear()).toBe(2050);
+      expect(year2050!.getUTCFullYear()).toBe(2050);
     });
 
     test('should reject unreasonable dates', () => {
@@ -153,14 +153,14 @@ describe('Unix Timestamp Parser Plugin', () => {
       const result = kairos.unix(1640995200);
       expect(result).not.toBeNull();
       expect(result.format).toBeDefined();
-      expect(result.year()).toBe(2022);
+      expect(kairos.utc(result).year()).toBe(2022);
     });
 
     test('should use fromUnix alias', () => {
       const result = kairos.fromUnix('1640995200');
       expect(result).not.toBeNull();
       expect(result.format).toBeDefined();
-      expect(result.year()).toBe(2022);
+      expect(kairos.utc(result).year()).toBe(2022);
     });
 
     test('should validate Unix timestamp format statically', () => {
@@ -235,9 +235,9 @@ describe('Unix Timestamp Parser Plugin', () => {
 
       expect(parsed).not.toBeNull();
       expect(parsed.format).toBeDefined();
-      expect(parsed.year()).toBe(2022);
-      expect(parsed.month()).toBe(1); // January
-      expect(parsed.date()).toBe(1);
+      expect(kairos.utc(parsed).year()).toBe(2022);
+      expect(kairos.utc(parsed).month()).toBe(1); // January
+      expect(kairos.utc(parsed).date()).toBe(1);
     });
 
     test('should handle millisecond Unix timestamps in parse', () => {
@@ -245,7 +245,7 @@ describe('Unix Timestamp Parser Plugin', () => {
       const parsed = kairos.parse(unixTimestamp);
 
       expect(parsed).not.toBeNull();
-      expect(parsed.year()).toBe(2022);
+      expect(kairos.utc(parsed).year()).toBe(2022);
     });
 
     test('should fallback to other parsers for non-Unix formats', () => {
@@ -261,7 +261,8 @@ describe('Unix Timestamp Parser Plugin', () => {
       const parsed = kairos.parse(regularDate);
 
       expect(parsed).not.toBeNull();
-      expect(parsed.year()).toBe(2022);
+      // Date-only strings are local calendar dates
+      expect(parsed.format('YYYY-MM-DD')).toBe('2022-01-01');
     });
   });
 
@@ -269,9 +270,9 @@ describe('Unix Timestamp Parser Plugin', () => {
     test('should handle Unix epoch correctly', () => {
       const epochSeconds = kairos.unix(0);
       expect(epochSeconds).not.toBeNull();
-      expect(epochSeconds.year()).toBe(1970);
-      expect(epochSeconds.month()).toBe(1);
-      expect(epochSeconds.date()).toBe(1);
+      expect(kairos.utc(epochSeconds).year()).toBe(1970);
+      expect(kairos.utc(epochSeconds).month()).toBe(1);
+      expect(kairos.utc(epochSeconds).date()).toBe(1);
     });
 
     test('should handle leap years in Unix timestamps', () => {
@@ -279,9 +280,9 @@ describe('Unix Timestamp Parser Plugin', () => {
       const leapDate = kairos.unix(leapYearTimestamp);
 
       expect(leapDate).not.toBeNull();
-      expect(leapDate.year()).toBe(2020);
-      expect(leapDate.month()).toBe(2);
-      expect(leapDate.date()).toBe(29);
+      expect(kairos.utc(leapDate).year()).toBe(2020);
+      expect(kairos.utc(leapDate).month()).toBe(2);
+      expect(kairos.utc(leapDate).date()).toBe(29);
     });
 
     test('should handle DST transitions', () => {
@@ -290,8 +291,8 @@ describe('Unix Timestamp Parser Plugin', () => {
       const springDate = kairos.unix(springTimestamp);
 
       expect(springDate).not.toBeNull();
-      expect(springDate.year()).toBe(2022);
-      expect(springDate.month()).toBe(3);
+      expect(kairos.utc(springDate).year()).toBe(2022);
+      expect(kairos.utc(springDate).month()).toBe(3);
     });
 
     test('should maintain precision for millisecond timestamps', () => {

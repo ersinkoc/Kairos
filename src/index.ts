@@ -1,6 +1,42 @@
 // Kairos - Revolutionary zero-dependency JavaScript date/time library
+import kairos from './core/plugin-system.js';
+import type { KairosStatic, KairosInstance } from './core/types/base.js';
+import holidayEngine from './plugins/holiday/engine.js';
+import fixedCalculator from './plugins/holiday/calculators/fixed.js';
+import nthWeekdayCalculator from './plugins/holiday/calculators/nth-weekday.js';
+import easterCalculator from './plugins/holiday/calculators/easter.js';
+import lunarCalculator from './plugins/holiday/calculators/lunar.js';
+import relativeCalculator from './plugins/holiday/calculators/relative.js';
+import customCalculator from './plugins/holiday/calculators/custom.js';
+import businessWorkday from './plugins/business/workday.js';
+import businessFiscal from './plugins/business/fiscal.js';
+import relativeTimePlugin from './plugins/relative/relative-time.js';
+import calendarPlugin from './plugins/calendar/calendar.js';
+import durationPlugin from './plugins/duration/duration.js';
+import rangePlugin from './plugins/range/range.js';
+import timezonePlugin from './plugins/timezone/timezone.js';
+import parseFlexible from './plugins/parse/flexible.js';
+import parseISO from './plugins/parse/iso.js';
+import parseRFC2822 from './plugins/parse/rfc2822.js';
+import parseUnix from './plugins/parse/unix.js';
+import formatTokens from './plugins/format/tokens.js';
+import localeUS from './plugins/locale/en-US/index.js';
+import localeTR from './plugins/locale/tr-TR/index.js';
+import localeDE from './plugins/locale/de-DE/index.js';
+import localeJP from './plugins/locale/ja-JP/index.js';
+import localeFR from './plugins/locale/fr-FR/index.js';
+import localeES from './plugins/locale/es-ES/index.js';
+import localeIT from './plugins/locale/it-IT/index.js';
+import localePT from './plugins/locale/pt-BR/index.js';
+import localeRU from './plugins/locale/ru-RU/index.js';
+import localeCN from './plugins/locale/zh-CN/index.js';
+
 // Core export
-export { default } from './core/plugin-system.js';
+export default kairos;
+export { KairosCore } from './core/plugin-system.js';
+
+/** Alias of KairosInstance (the type of `kairos(...)`). */
+export type Kairos = KairosInstance;
 
 // Type exports
 export type {
@@ -8,7 +44,10 @@ export type {
   KairosStatic,
   KairosInput,
   KairosConfig as BaseKairosConfig,
+  KairosConfig,
   TimeUnit as BaseTimeUnit,
+  TimeUnit,
+  DateLike,
 } from './core/types/base.js';
 
 export type {
@@ -148,6 +187,8 @@ export type {
   Duration,
   DeepPartial,
   DeepRequired,
+  DateComponents,
+  ValidationSchema,
 } from './core/types/utilities.js';
 
 export type {
@@ -170,30 +211,37 @@ export {
 } from './core/types/errors.js';
 
 // Plugin exports
-export { default as holidayEngine } from './plugins/holiday/engine.js';
-export { default as fixedCalculator } from './plugins/holiday/calculators/fixed.js';
-export { default as nthWeekdayCalculator } from './plugins/holiday/calculators/nth-weekday.js';
-export { default as easterCalculator } from './plugins/holiday/calculators/easter.js';
-export { default as lunarCalculator } from './plugins/holiday/calculators/lunar.js';
-export { default as relativeCalculator } from './plugins/holiday/calculators/relative.js';
-export { default as customCalculator } from './plugins/holiday/calculators/custom.js';
-
-export { default as businessWorkday } from './plugins/business/workday.js';
-export { default as businessFiscal } from './plugins/business/fiscal.js';
-
-export { default as relativeTimePlugin } from './plugins/relative/relative-time.js';
-export { default as calendarPlugin } from './plugins/calendar/calendar.js';
-
-export { default as localeUS } from './plugins/locale/en-US/index.js';
-export { default as localeTR } from './plugins/locale/tr-TR/index.js';
-export { default as localeDE } from './plugins/locale/de-DE/index.js';
-export { default as localeJP } from './plugins/locale/ja-JP/index.js';
-export { default as localeFR } from './plugins/locale/fr-FR/index.js';
-export { default as localeES } from './plugins/locale/es-ES/index.js';
-export { default as localeIT } from './plugins/locale/it-IT/index.js';
-export { default as localePT } from './plugins/locale/pt-BR/index.js';
-export { default as localeRU } from './plugins/locale/ru-RU/index.js';
-export { default as localeCN } from './plugins/locale/zh-CN/index.js';
+export {
+  holidayEngine,
+  fixedCalculator,
+  nthWeekdayCalculator,
+  easterCalculator,
+  lunarCalculator,
+  relativeCalculator,
+  customCalculator,
+  businessWorkday,
+  businessFiscal,
+  relativeTimePlugin,
+  calendarPlugin,
+  durationPlugin,
+  rangePlugin,
+  timezonePlugin,
+  parseFlexible,
+  parseISO,
+  parseRFC2822,
+  parseUnix,
+  formatTokens,
+  localeUS,
+  localeTR,
+  localeDE,
+  localeJP,
+  localeFR,
+  localeES,
+  localeIT,
+  localePT,
+  localeRU,
+  localeCN,
+};
 
 // Utility exports
 export { LRUCache, memoize, createDateCache, createHolidayCache } from './core/utils/cache.js';
@@ -250,6 +298,7 @@ export {
   validateWithErrorHandling,
   handleWithErrorRecovery,
   type ErrorManagerConfig,
+  type ErrorManagerOptions,
   type ErrorManagerResult,
   type OperationConfig,
 } from './core/utils/error-manager.js';
@@ -310,155 +359,59 @@ export {
 } from './plugins/locale/ja-JP/holidays.js';
 
 // Version and metadata
-export const VERSION = '1.1.0';
+export const VERSION = '1.2.0';
 export const AUTHOR = 'Ersin Koc';
 export const REPOSITORY = 'https://github.com/ersinkoc/kairos';
 export const HOMEPAGE = 'https://github.com/ersinkoc/kairos#readme';
 export const DESCRIPTION =
   'Revolutionary zero-dependency JavaScript date/time library with modular architecture and dynamic holiday system';
 
-// Type declaration for Node.js require (used in CommonJS convenience functions)
-declare const require: (path: string) => any;
+const ALL_LOCALES = [
+  localeUS,
+  localeDE,
+  localeTR,
+  localeJP,
+  localeFR,
+  localeES,
+  localeIT,
+  localePT,
+  localeRU,
+  localeCN,
+];
 
-// Convenience setup functions (CommonJS/Node.js only)
-export function setupBasic() {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const kairos = require('./core/plugin-system.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const parseFlexible = require('./plugins/parse/flexible.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const parseISO = require('./plugins/parse/iso.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const formatTokens = require('./plugins/format/tokens.js').default;
+const HOLIDAY_CALCULATORS = [
+  fixedCalculator,
+  nthWeekdayCalculator,
+  easterCalculator,
+  lunarCalculator,
+  relativeCalculator,
+  customCalculator,
+];
 
+/** Installs the parsing (flexible, ISO) and formatting plugins. Works in ESM and CommonJS. */
+export function setupBasic(): KairosStatic {
   kairos.use([parseFlexible, parseISO, formatTokens]);
   return kairos;
 }
 
-export function setupWithBusiness() {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const kairos = require('./core/plugin-system.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const businessWorkday = require('./plugins/business/workday.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const businessFiscal = require('./plugins/business/fiscal.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const holidayEngine = require('./plugins/holiday/engine.js').default;
-
-  kairos.use([businessWorkday, businessFiscal, holidayEngine]);
+/** Installs the holiday engine and the business-day and fiscal-year plugins. */
+export function setupWithBusiness(): KairosStatic {
+  kairos.use([holidayEngine, ...HOLIDAY_CALCULATORS, businessWorkday, businessFiscal]);
   return kairos;
 }
 
-export function setupWithLocales() {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const kairos = require('./core/plugin-system.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const localeUS = require('./plugins/locale/en-US/index.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const localeDE = require('./plugins/locale/de-DE/index.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const localeTR = require('./plugins/locale/tr-TR/index.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const localeJP = require('./plugins/locale/ja-JP/index.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const localeFR = require('./plugins/locale/fr-FR/index.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const localeES = require('./plugins/locale/es-ES/index.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const localeIT = require('./plugins/locale/it-IT/index.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const localePT = require('./plugins/locale/pt-BR/index.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const localeRU = require('./plugins/locale/ru-RU/index.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const localeCN = require('./plugins/locale/zh-CN/index.js').default;
-
-  kairos.use([
-    localeUS,
-    localeDE,
-    localeTR,
-    localeJP,
-    localeFR,
-    localeES,
-    localeIT,
-    localePT,
-    localeRU,
-    localeCN,
-  ]);
+/** Installs the holiday engine and all bundled locales, then selects en-US. */
+export function setupWithLocales(): KairosStatic {
+  kairos.use([holidayEngine, ...ALL_LOCALES]);
   kairos.locale('en-US');
   return kairos;
 }
 
-export function setupFull() {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const kairos = require('./core/plugin-system.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const holidayEngine = require('./plugins/holiday/engine.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const businessWorkday = require('./plugins/business/workday.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const businessFiscal = require('./plugins/business/fiscal.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const relativeTimePlugin = require('./plugins/relative/relative-time.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const calendarPlugin = require('./plugins/calendar/calendar.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const durationPlugin = require('./plugins/duration/duration.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const rangePlugin = require('./plugins/range/range.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const timezonePlugin = require('./plugins/timezone/timezone.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const parseFlexible = require('./plugins/parse/flexible.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const parseISO = require('./plugins/parse/iso.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const parseRFC2822 = require('./plugins/parse/rfc2822.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const parseUnix = require('./plugins/parse/unix.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const formatTokens = require('./plugins/format/tokens.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const localeUS = require('./plugins/locale/en-US/index.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const localeDE = require('./plugins/locale/de-DE/index.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const localeTR = require('./plugins/locale/tr-TR/index.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const localeJP = require('./plugins/locale/ja-JP/index.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const localeFR = require('./plugins/locale/fr-FR/index.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const localeES = require('./plugins/locale/es-ES/index.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const localeIT = require('./plugins/locale/it-IT/index.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const localePT = require('./plugins/locale/pt-BR/index.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const localeRU = require('./plugins/locale/ru-RU/index.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const localeCN = require('./plugins/locale/zh-CN/index.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const fixedCalculator = require('./plugins/holiday/calculators/fixed.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const nthWeekdayCalculator = require('./plugins/holiday/calculators/nth-weekday.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const easterCalculator = require('./plugins/holiday/calculators/easter.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const lunarCalculator = require('./plugins/holiday/calculators/lunar.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const relativeCalculator = require('./plugins/holiday/calculators/relative.js').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const customCalculator = require('./plugins/holiday/calculators/custom.js').default;
-
+/** Installs every bundled plugin and locale, then selects en-US. */
+export function setupFull(): KairosStatic {
   kairos.use([
     holidayEngine,
-    fixedCalculator,
-    nthWeekdayCalculator,
-    easterCalculator,
-    lunarCalculator,
-    relativeCalculator,
-    customCalculator,
+    ...HOLIDAY_CALCULATORS,
     businessWorkday,
     businessFiscal,
     relativeTimePlugin,
@@ -471,18 +424,8 @@ export function setupFull() {
     parseRFC2822,
     parseUnix,
     formatTokens,
-    localeUS,
-    localeDE,
-    localeTR,
-    localeJP,
-    localeFR,
-    localeES,
-    localeIT,
-    localePT,
-    localeRU,
-    localeCN,
+    ...ALL_LOCALES,
   ]);
-
   kairos.locale('en-US');
   return kairos;
 }

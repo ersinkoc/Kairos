@@ -3,16 +3,7 @@
  * Tests the error handling system integration with existing Kairos functionality
  */
 
-import kairos from '../../src/index.js';
-import {
-  ErrorManager,
-  globalErrorManager,
-  validateDateComponents,
-  executeWithErrorHandling,
-  ErrorFactory,
-  InvalidDateError,
-  ValidationError
-} from '../../src/index.js';
+import { ErrorManager, ErrorFactory, ValidationError } from '../../src/index.js';
 
 describe('Error Handling Integration with Kairos', () => {
   let errorManager: ErrorManager;
@@ -21,7 +12,7 @@ describe('Error Handling Integration with Kairos', () => {
     errorManager = new ErrorManager({
       validation: { strict: true, sanitize: true, transform: true },
       handling: { enableRecovery: true, maxRecoveryAttempts: 2 },
-      reporting: { logLevel: 'error' }
+      reporting: { logLevel: 'error' },
     });
   });
 
@@ -45,7 +36,7 @@ describe('Error Handling Integration with Kairos', () => {
         fallback: (error, dateString) => {
           // Fallback to current date
           return new Date();
-        }
+        },
       });
 
       expect(result.success).toBe(true);
@@ -63,11 +54,11 @@ describe('Error Handling Integration with Kairos', () => {
           month: 2,
           day: 29, // Valid leap year date
           hour: 14,
-          minute: 30
+          minute: 30,
         },
         operation: (components) => {
           return new Date(components.year, components.month - 1, components.day);
-        }
+        },
       });
 
       expect(result.success).toBe(true);
@@ -88,11 +79,17 @@ describe('Error Handling Integration with Kairos', () => {
           month: 13, // Invalid - month 13 doesn't exist
           day: 32, // Invalid - day 32 doesn't exist
           hour: 25, // Invalid - hour 25 doesn't exist
-          minute: 30
+          minute: 30,
         },
         operation: (components) => {
-          return new Date(components.year, components.month - 1, components.day, components.hour, components.minute);
-        }
+          return new Date(
+            components.year,
+            components.month - 1,
+            components.day,
+            components.hour,
+            components.minute
+          );
+        },
       });
 
       expect(result.success).toBe(false);
@@ -114,17 +111,13 @@ describe('Error Handling Integration with Kairos', () => {
         operation: async (input) => {
           // Simulate plugin loading
           if (input.pluginName === 'nonexistent_plugin') {
-            throw ErrorFactory.createPluginError(
-              input.pluginName,
-              'parser',
-              'Plugin not found'
-            );
+            throw ErrorFactory.createPluginError(input.pluginName, 'parser', 'Plugin not found');
           }
           return { loaded: true, plugin: input.pluginName };
         },
         fallback: (error, input) => {
-          return { loaded: false, error: error.message, fallback: true };
-        }
+          return { loaded: false, error: error.message, fallback: true } as any;
+        },
       });
 
       expect(result.success).toBe(true);
@@ -141,8 +134,8 @@ describe('Error Handling Integration with Kairos', () => {
           rule: {
             name: 'Invalid Holiday',
             type: 'fixed',
-            rule: { month: 13, day: 32 } // Invalid date
-          }
+            rule: { month: 13, day: 32 }, // Invalid date
+          },
         },
         operation: (input) => {
           // Validate holiday rule first
@@ -154,17 +147,16 @@ describe('Error Handling Integration with Kairos', () => {
             errors.push('Invalid day');
           }
           if (errors.length > 0) {
-            throw ErrorFactory.createValidationError(
-              'holiday_rule',
-              input.rule,
-              errors.join(', ')
-            );
+            throw ErrorFactory.createValidationError('holiday_rule', input.rule, errors.join(', '));
           }
-          return { calculated: true, date: new Date(input.year, input.rule.rule.month - 1, input.rule.rule.day) };
+          return {
+            calculated: true,
+            date: new Date(input.year, input.rule.rule.month - 1, input.rule.rule.day),
+          };
         },
         fallback: (error, input) => {
-          return { calculated: false, error: error.message, fallbackUsed: true };
-        }
+          return { calculated: false, error: error.message, fallbackUsed: true } as any;
+        },
       });
 
       expect(result.success).toBe(true);
@@ -188,12 +180,12 @@ describe('Error Handling Integration with Kairos', () => {
         },
         fallback: (error, input) => {
           return { localeSet: 'en-US', fallback: true, originalError: error.message };
-        }
+        },
       });
 
       expect(result.success).toBe(true);
       expect(result.data?.localeSet).toBe('en-US');
-      expect(result.data?.fallback).toBe(true);
+      expect((result.data as any)?.fallback).toBe(true);
     });
 
     test('should handle timezone errors', async () => {
@@ -213,12 +205,12 @@ describe('Error Handling Integration with Kairos', () => {
         },
         fallback: (error, input) => {
           return { timezoneSet: 'UTC', fallback: true, error: error.message };
-        }
+        },
       });
 
       expect(result.success).toBe(true);
       expect(result.data?.timezoneSet).toBe('UTC');
-      expect(result.data?.fallback).toBe(true);
+      expect((result.data as any)?.fallback).toBe(true);
     });
   });
 
@@ -230,7 +222,7 @@ describe('Error Handling Integration with Kairos', () => {
         input: {
           startDate: '2024-01-15',
           endDate: '2024-01-10', // End date before start date
-          timezone: 'UTC'
+          timezone: 'UTC',
         },
         operation: async (input) => {
           // Step 1: Parse dates
@@ -258,7 +250,7 @@ describe('Error Handling Integration with Kairos', () => {
             startDate,
             endDate,
             duration: days,
-            timezone: input.timezone
+            timezone: input.timezone,
           };
         },
         fallback: (error, input) => {
@@ -268,10 +260,10 @@ describe('Error Handling Integration with Kairos', () => {
             correctedInput: {
               ...input,
               startDate: '2024-01-10',
-              endDate: '2024-01-15'
-            }
-          };
-        }
+              endDate: '2024-01-15',
+            },
+          } as any;
+        },
       });
 
       expect(result.success).toBe(true);
@@ -285,52 +277,52 @@ describe('Error Handling Integration with Kairos', () => {
           name: 'parse_date_1',
           component: 'date_parser',
           input: { dateString: '2024-01-15', timezone: 'UTC' },
-          operation: (input) => {
-            const date = new Date(input.dateString);
-            if (isNaN(date.getTime())) {
-              throw ErrorFactory.createInvalidDate(input.dateString);
-            }
-            return { date, timezone: input.timezone };
-          }
-        },
-        {
-          name: 'parse_date_2',
-          component: 'date_parser',
-          input: { dateString: 'invalid-date', timezone: 'UTC' },
-          operation: (input) => {
+          operation: (input: any) => {
             const date = new Date(input.dateString);
             if (isNaN(date.getTime())) {
               throw ErrorFactory.createInvalidDate(input.dateString);
             }
             return { date, timezone: input.timezone };
           },
-          fallback: (error, input) => {
-            return { date: new Date(), timezone: input.timezone, fallback: true };
-          }
         },
         {
-          name: 'parse_date_3',
+          name: 'parse_date_2',
           component: 'date_parser',
-          input: { dateString: '2024-03-15', timezone: 'Europe/London' },
-          operation: (input) => {
+          input: { dateString: 'invalid-date', timezone: 'UTC' },
+          operation: (input: any) => {
             const date = new Date(input.dateString);
             if (isNaN(date.getTime())) {
               throw ErrorFactory.createInvalidDate(input.dateString);
             }
             return { date, timezone: input.timezone };
-          }
-        }
+          },
+          fallback: (error: any, input: any) => {
+            return { date: new Date(), timezone: input.timezone, fallback: true };
+          },
+        },
+        {
+          name: 'parse_date_3',
+          component: 'date_parser',
+          input: { dateString: '2024-03-15', timezone: 'Europe/London' },
+          operation: (input: any) => {
+            const date = new Date(input.dateString);
+            if (isNaN(date.getTime())) {
+              throw ErrorFactory.createInvalidDate(input.dateString);
+            }
+            return { date, timezone: input.timezone };
+          },
+        },
       ];
 
       const results = await errorManager.executeBatch(operations, {
         parallel: true,
-        continueOnError: true
+        continueOnError: true,
       });
 
       expect(results).toHaveLength(3);
       expect(results[0].success).toBe(true);
       expect(results[1].success).toBe(true); // Should succeed due to fallback
-      expect(results[1].data?.fallback).toBe(true);
+      expect((results[1].data as any)?.fallback).toBe(true);
       expect(results[2].success).toBe(true);
     });
   });
@@ -342,7 +334,7 @@ describe('Error Handling Integration with Kairos', () => {
         name: 'performance_test_1',
         component: 'date_operations',
         input: { date: '2024-01-15' },
-        operation: (input) => new Date(input.date)
+        operation: (input) => new Date(input.date),
       });
 
       await errorManager.execute({
@@ -352,7 +344,7 @@ describe('Error Handling Integration with Kairos', () => {
         operation: (input) => {
           throw ErrorFactory.createInvalidDate(input.date);
         },
-        fallback: () => new Date()
+        fallback: () => new Date(),
       });
 
       const stats = errorManager.getErrorStatistics();
@@ -376,11 +368,15 @@ describe('Error Handling Integration with Kairos', () => {
           startDate: { year: 2024, month: 1, day: 1 },
           endDate: { year: 2024, month: 1, day: 10 },
           holidays: ['2024-01-01'], // New Year's Day
-          locale: 'en-US'
+          locale: 'en-US',
         },
         operation: async (input) => {
           // Validate date range
-          const startDate = new Date(input.startDate.year, input.startDate.month - 1, input.startDate.day);
+          const startDate = new Date(
+            input.startDate.year,
+            input.startDate.month - 1,
+            input.startDate.day
+          );
           const endDate = new Date(input.endDate.year, input.endDate.month - 1, input.endDate.day);
 
           if (endDate < startDate) {
@@ -393,14 +389,12 @@ describe('Error Handling Integration with Kairos', () => {
 
           // Calculate business days (simplified)
           let businessDays = 0;
-          let currentDate = new Date(startDate);
+          const currentDate = new Date(startDate);
 
           while (currentDate <= endDate) {
             const dayOfWeek = currentDate.getDay();
             const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
-            const isHoliday = input.holidays.includes(
-              currentDate.toISOString().split('T')[0]
-            );
+            const isHoliday = input.holidays.includes(currentDate.toISOString().split('T')[0]);
 
             if (!isWeekend && !isHoliday) {
               businessDays++;
@@ -410,7 +404,7 @@ describe('Error Handling Integration with Kairos', () => {
           }
 
           return { businessDays, holidays: input.holidays.length };
-        }
+        },
       });
 
       // Check if either operation succeeded or there's valid business day data
@@ -424,15 +418,15 @@ describe('Error Handling Integration with Kairos', () => {
 
     test('should handle multi-locale date formatting', async () => {
       const locales = ['en-US', 'tr-TR', 'de-DE', 'fr-FR'];
-      const operations = locales.map(locale => ({
+      const operations = locales.map((locale) => ({
         name: `format_date_${locale}`,
         component: 'date_formatter',
         input: {
           date: new Date(2024, 5, 15, 14, 30, 0),
           locale,
-          format: 'full'
+          format: 'full',
         },
-        operation: (input) => {
+        operation: (input: any) => {
           try {
             return {
               locale: input.locale,
@@ -441,25 +435,25 @@ describe('Error Handling Integration with Kairos', () => {
                 month: 'long',
                 day: 'numeric',
                 hour: '2-digit',
-                minute: '2-digit'
-              })
+                minute: '2-digit',
+              }),
             };
           } catch (error) {
             throw ErrorFactory.createInvalidLocale(input.locale);
           }
         },
-        fallback: (error, input) => ({
+        fallback: (error: any, input: any) => ({
           locale: input.locale,
           formatted: input.date.toLocaleDateString(),
-          fallback: true
-        })
+          fallback: true,
+        }),
       }));
 
       const results = await errorManager.executeBatch(operations, { parallel: true });
 
       expect(results).toHaveLength(locales.length);
-      expect(results.every(r => r.success)).toBe(true);
-      expect(results.every(r => r.data?.formatted)).toBe(true);
+      expect(results.every((r) => r.success)).toBe(true);
+      expect(results.every((r) => r.data?.formatted)).toBe(true);
     });
   });
 });

@@ -70,7 +70,7 @@ describe('Performance Benchmarks', () => {
     test('should calculate fixed holidays quickly', () => {
       const holidays = kairos()
         .getHolidays()
-        .filter((h) => h.type === 'fixed');
+        .filter((h: any) => h.type === 'fixed');
 
       const { result, duration } = testHelpers.timeFunction(() => {
         const results = [];
@@ -87,7 +87,7 @@ describe('Performance Benchmarks', () => {
     test('should calculate nth weekday holidays quickly', () => {
       const holidays = kairos()
         .getHolidays()
-        .filter((h) => h.type === 'nth-weekday');
+        .filter((h: any) => h.type === 'nth-weekday');
 
       const { result, duration } = testHelpers.timeFunction(() => {
         const results = [];
@@ -115,7 +115,7 @@ describe('Performance Benchmarks', () => {
     });
 
     test('should detect holidays quickly', () => {
-      const dates = [];
+      const dates: any[] = [];
       for (let i = 0; i < ITERATIONS; i++) {
         dates.push(kairos(generators.randomDate(2020, 2030)));
       }
@@ -135,7 +135,7 @@ describe('Performance Benchmarks', () => {
 
   describe('Business Day Calculations', () => {
     test('should identify business days quickly', () => {
-      const dates = [];
+      const dates: any[] = [];
       for (let i = 0; i < ITERATIONS; i++) {
         dates.push(kairos(generators.randomDate(2020, 2030)));
       }
@@ -169,7 +169,7 @@ describe('Performance Benchmarks', () => {
 
     test('should calculate business days between dates quickly', () => {
       const startDate = kairos('2024-01-01');
-      const endDates = [];
+      const endDates: any[] = [];
       for (let i = 0; i < ITERATIONS; i++) {
         endDates.push(kairos('2024-01-01').add(i, 'day'));
       }

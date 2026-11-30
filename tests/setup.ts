@@ -90,7 +90,7 @@ export const testHelpers = {
   // Create date ranges for testing
   createDateRange(start: Date, end: Date): Date[] {
     const dates: Date[] = [];
-    let current = new Date(start);
+    const current = new Date(start);
 
     while (current <= end) {
       dates.push(new Date(current));
@@ -102,7 +102,6 @@ export const testHelpers = {
 
   // Get all dates in a month
   getDatesInMonth(year: number, month: number): Date[] {
-    const dates: Date[] = [];
     const start = new Date(year, month, 1);
     const end = new Date(year, month + 1, 0);
 
