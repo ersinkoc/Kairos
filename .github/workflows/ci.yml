@@ -30,4 +30,8 @@ jobs:
       - run: npm run test:coverage
       - run: npm run test:tz
       - run: npm run build
+        env:
+          # @rollup/plugin-terser 1.x (serialize-javascript 7) uses the global Web Crypto API,
+          # which Node 18 only exposes behind this flag.
+          NODE_OPTIONS: ${{ matrix.node-version == '18.x' && '--experimental-global-webcrypto' || '' }}
       - run: npm run test:package

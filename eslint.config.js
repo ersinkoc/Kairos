@@ -65,9 +65,10 @@ export default [
       '@typescript-eslint/explicit-function-return-type': 'off',
       '@typescript-eslint/explicit-module-boundary-types': 'off',
       '@typescript-eslint/no-explicit-any': 'off', // Allow 'any' type for flexibility
+      // caughtErrors: 'none' keeps the typescript-eslint v6 default (v8 changed it to 'all')
       '@typescript-eslint/no-unused-vars': [
         'error',
-        { argsIgnorePattern: '^_' },
+        { argsIgnorePattern: '^_', caughtErrors: 'none' },
       ],
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-member-access': 'off',
@@ -87,7 +88,7 @@ export default [
     rules: {
       'no-console': 'off',
       // Callback signatures in tests often document parameters they do not use
-      '@typescript-eslint/no-unused-vars': ['error', { args: 'none' }],
+      '@typescript-eslint/no-unused-vars': ['error', { args: 'none', caughtErrors: 'none' }],
     },
   },
   // Prettier config (must be last to override other configs)
