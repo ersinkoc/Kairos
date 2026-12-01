@@ -350,9 +350,9 @@ See the `examples/` directory (run `npm run build` first):
 ## Development
 
 ```bash
-npm run build          # ESM + CommonJS (tsc) and browser bundles (rollup)
-npm test               # Jest
-npm run test:coverage  # Jest with coverage thresholds (TZ=America/New_York)
+npm run build          # ESM + CommonJS and the browser bundles (tsup)
+npm test               # vitest
+npm run test:coverage  # vitest with coverage thresholds (TZ=America/New_York)
 npm run test:tz        # Whole suite under UTC, New York, Sydney, Kolkata, London
 npm run lint           # ESLint (src + tests)
 npm run typecheck      # tsc for the library and the tests

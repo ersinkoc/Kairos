@@ -6,9 +6,9 @@
 import { KairosBaseError } from '../types/errors.js';
 import type { ErrorContext, ErrorRecoveryResult, ErrorBoundary } from './error-handling.js';
 import type { ValidationContext, EnhancedValidationResult } from './validation-framework.js';
-import { AdvancedValidator, globalValidator } from './validation-framework.js';
+import { type AdvancedValidator, globalValidator } from './validation-framework.js';
 import {
-  AdvancedErrorHandler,
+  type AdvancedErrorHandler,
   globalErrorHandler,
   ErrorBoundary as ErrorHandlerBoundary,
 } from './error-handling.js';
@@ -490,7 +490,7 @@ export class ErrorManager {
   private logInfo(context: any, message: string): void {
     if (this.config.reporting.logLevel !== 'debug') return;
 
-    // eslint-disable-next-line no-console
+    // eslint-disable-next-line no-console -- debug-level reporting was requested (logLevel "debug")
     console.info(`[INFO] ${context.component}.${context.operation}: ${message}`, {
       steps: context.steps,
       timestamp: new Date().toISOString(),
@@ -563,14 +563,15 @@ export class ErrorManager {
             error: this.normalizeError(result.reason),
             performance: { validationTime: 0, handlingTime: 0, totalTime: 0 },
             context: {
-              operation: operations[index].name,
-              component: operations[index].component,
+              operation: operations[index]!.name,
+              component: operations[index]!.component,
               steps: ['batch_failed'],
             },
           };
 
           if (failFast) {
-            throw errorResult.error;
+            // Always set on a failed result
+            throw errorResult.error!;
           }
 
           return errorResult;
@@ -584,7 +585,8 @@ export class ErrorManager {
         results.push(result);
 
         if (!result.success && !continueOnError && failFast) {
-          throw result.error;
+          // Always set on a failed result
+          throw result.error!;
         }
       }
 

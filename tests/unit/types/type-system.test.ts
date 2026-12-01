@@ -16,9 +16,9 @@ import {
   // Format types
   FORMAT_TOKENS,
   // Utility types
-  DateComponents,
-  ValidationSchema,
-  DeepPartial,
+  type DateComponents,
+  type ValidationSchema,
+  type DeepPartial,
   // Error types
   ErrorFactory,
   InvalidDateError,

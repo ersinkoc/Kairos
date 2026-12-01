@@ -138,7 +138,7 @@ class RelativeTimeCalculator {
   private locale: RelativeTimeLocale;
 
   constructor(locale = 'en') {
-    this.locale = locales[locale] || locales[locale.split('-')[0]] || defaultLocale;
+    this.locale = locales[locale] || locales[locale.split('-')[0]!] || defaultLocale;
   }
 
   format(diff: number, withoutSuffix = false): string {
@@ -248,14 +248,14 @@ const relativeTimePlugin: KairosPlugin = {
     kairos.extend({
       fromNow(withoutSuffix = false): string {
         const now = Date.now();
-        const thisTime = this.valueOf() as number;
+        const thisTime = this.valueOf();
         const diff = thisTime - now;
         const calculator = new RelativeTimeCalculator();
         return calculator.format(diff, withoutSuffix);
       },
 
       from(other: KairosInstance, withoutSuffix = false): string {
-        const thisTime = this.valueOf() as number;
+        const thisTime = this.valueOf();
         const otherTime = other.valueOf();
         const diff = thisTime - otherTime;
         const calculator = new RelativeTimeCalculator();
@@ -264,14 +264,14 @@ const relativeTimePlugin: KairosPlugin = {
 
       toNow(withoutSuffix = false): string {
         const now = Date.now();
-        const thisTime = this.valueOf() as number;
+        const thisTime = this.valueOf();
         const diff = now - thisTime;
         const calculator = new RelativeTimeCalculator();
         return calculator.format(diff, withoutSuffix);
       },
 
       to(other: KairosInstance, withoutSuffix = false): string {
-        const thisTime = this.valueOf() as number;
+        const thisTime = this.valueOf();
         const otherTime = other.valueOf();
         const diff = otherTime - thisTime;
         const calculator = new RelativeTimeCalculator();
@@ -280,7 +280,7 @@ const relativeTimePlugin: KairosPlugin = {
 
       humanize(withSuffix = false): string {
         const calculator = new RelativeTimeCalculator();
-        const value = this.valueOf() as number;
+        const value = this.valueOf();
         return calculator.format(value, !withSuffix);
       },
 
@@ -317,7 +317,7 @@ const relativeTimePlugin: KairosPlugin = {
       // Native Intl.RelativeTimeFormat support
       fromNowNative(locale = 'en', options?: RelativeTimeOptions): string {
         const now = Date.now();
-        const thisTime = this.valueOf() as number;
+        const thisTime = this.valueOf();
         const diff = thisTime - now;
         const calculator = new RelativeTimeCalculator();
         return calculator.formatNative(diff, locale, options);
@@ -325,7 +325,7 @@ const relativeTimePlugin: KairosPlugin = {
 
       toNowNative(locale = 'en', options?: RelativeTimeOptions): string {
         const now = Date.now();
-        const thisTime = this.valueOf() as number;
+        const thisTime = this.valueOf();
         const diff = now - thisTime;
         const calculator = new RelativeTimeCalculator();
         return calculator.formatNative(diff, locale, options);

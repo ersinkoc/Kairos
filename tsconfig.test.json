@@ -1,26 +1,14 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "rootDir": ".",
-    "noEmit": true,
-    "declaration": false,
-    "declarationMap": false,
-    "sourceMap": false,
-    "types": [
-      "jest",
-      "node"
-    ],
+    "lib": ["ES2022", "DOM"],
+    "types": ["node", "vitest/globals"],
     "noUnusedLocals": false,
     "noUnusedParameters": false,
-    "noImplicitAny": true
+    // Tests index fixture arrays and results they just built (37 sites); src keeps the
+    // check (npm run typecheck also runs tsc on tsconfig.json).
+    "noUncheckedIndexedAccess": false
   },
-  "include": [
-    "src/**/*",
-    "tests/**/*"
-  ],
-  "exclude": [
-    "node_modules",
-    "dist",
-    "tests/package"
-  ]
+  "include": ["src", "tests", "vitest.config.ts", "tsup.config.ts"],
+  "exclude": ["tests/package"]
 }

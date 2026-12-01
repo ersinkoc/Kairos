@@ -101,12 +101,12 @@ const pad = (value: number, length: number = 2): string => {
 
 function pick(list: string[] | undefined, fallback: string[], index: number): string {
   const value = list?.[index];
-  return value !== undefined && value !== '' ? value : fallback[index];
+  return value !== undefined && value !== '' ? value : fallback[index]!;
 }
 
 /** Returns the locale data of the current locale (if any locale plugin was installed). */
 export function currentFormatLocale(): FormatLocale | undefined {
-  return localeManager.getLocale() as FormatLocale | undefined;
+  return localeManager.getLocale();
 }
 
 /**

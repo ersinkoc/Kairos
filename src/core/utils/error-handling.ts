@@ -445,7 +445,7 @@ export class AdvancedErrorHandler {
 
     const logMessage = `[${severity.toUpperCase()}] ${context.component}.${context.operation}: ${error.message}`;
 
-    // eslint-disable-next-line no-console
+    // eslint-disable-next-line no-console -- the configured log level picks the console method
     console[logLevel](logMessage, {
       error: error.name,
       type: (error as any).type,

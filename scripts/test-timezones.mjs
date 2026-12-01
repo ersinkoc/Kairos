@@ -1,11 +1,10 @@
-// Runs the whole Jest suite under several time zones (with and without DST, east and
+// Runs the whole test suite under several time zones (with and without DST, east and
 // west of UTC, half-hour offsets) to prove the library and its tests do not depend on
 // the machine's time zone. Zone-specific DST assertions run when their zone is active.
 import { spawnSync } from 'node:child_process';
-import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 
-const require = createRequire(import.meta.url);
-const jest = require.resolve('jest/bin/jest');
+const vitest = fileURLToPath(new URL('../node_modules/vitest/vitest.mjs', import.meta.url));
 const zones = process.argv.slice(2).length
   ? process.argv.slice(2)
   : ['UTC', 'America/New_York', 'Australia/Sydney', 'Asia/Kolkata', 'Europe/London'];
@@ -13,7 +12,7 @@ const zones = process.argv.slice(2).length
 let failed = false;
 for (const zone of zones) {
   console.log(`\n=== TZ=${zone} ===`);
-  const result = spawnSync(process.execPath, [jest, '--config', 'jest.config.cjs', '--silent'], {
+  const result = spawnSync(process.execPath, [vitest, 'run', '--silent'], {
     stdio: 'inherit',
     env: { ...process.env, TZ: zone },
   });

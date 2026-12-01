@@ -257,7 +257,7 @@ export class ValidationError extends KairosBaseError {
     return messages[locale as keyof typeof messages] || messages['en-US'];
   }
 
-  toJSON() {
+  override toJSON() {
     return {
       ...super.toJSON(),
       field: this.field,
@@ -300,7 +300,7 @@ export class PluginError extends KairosBaseError {
     return messages[locale as keyof typeof messages] || messages['en-US'];
   }
 
-  toJSON() {
+  override toJSON() {
     return {
       ...super.toJSON(),
       pluginName: this.pluginName,
@@ -342,7 +342,7 @@ export class ConfigurationError extends KairosBaseError {
     return messages[locale as keyof typeof messages] || messages['en-US'];
   }
 
-  toJSON() {
+  override toJSON() {
     return {
       ...super.toJSON(),
       configKey: this.configKey,

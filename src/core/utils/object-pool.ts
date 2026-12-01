@@ -14,17 +14,17 @@ declare global {
     reset?(): void;
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the type parameters must match the global declaration
   interface Array<T> {
     reset?(): void;
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the type parameters must match the global declaration
   interface Map<K, V> {
     reset?(): void;
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the type parameters must match the global declaration
   interface Set<T> {
     reset?(): void;
   }

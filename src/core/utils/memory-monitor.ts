@@ -80,7 +80,7 @@ export class MemoryMonitor extends EventEmitter {
   private snapshots: MemorySnapshot[] = [];
   private maxSnapshots: number;
   private monitoring: boolean = false;
-  private interval: any | null = null; // NodeJS.Timeout type not available, use any
+  private interval: any = null; // NodeJS.Timeout type not available, use any
   private thresholds: MemoryThresholds;
   private lastHeapUsed: number = 0;
   private checkInterval: number;
@@ -276,8 +276,8 @@ export class MemoryMonitor extends EventEmitter {
       this.monitor();
     }, this.checkInterval);
     // Monitoring must never keep a Node.js process alive on its own.
-    if (this.interval && typeof (this.interval as any).unref === 'function') {
-      (this.interval as any).unref();
+    if (this.interval && typeof this.interval.unref === 'function') {
+      this.interval.unref();
     }
 
     this.emit('started');
@@ -309,7 +309,7 @@ export class MemoryMonitor extends EventEmitter {
   }
 
   getLatestSnapshot(): MemorySnapshot | null {
-    return this.snapshots.length > 0 ? this.snapshots[this.snapshots.length - 1] : null;
+    return this.snapshots.length > 0 ? this.snapshots[this.snapshots.length - 1]! : null;
   }
 
   getStats() {
@@ -329,23 +329,24 @@ export class MemoryMonitor extends EventEmitter {
       monitoring: this.monitoring,
       checkInterval: this.checkInterval,
       timeRange: {
-        start: this.snapshots[0].timestamp,
-        end: this.snapshots[this.snapshots.length - 1].timestamp,
-        duration: this.snapshots[this.snapshots.length - 1].timestamp - this.snapshots[0].timestamp,
+        start: this.snapshots[0]!.timestamp,
+        end: this.snapshots[this.snapshots.length - 1]!.timestamp,
+        duration:
+          this.snapshots[this.snapshots.length - 1]!.timestamp - this.snapshots[0]!.timestamp,
       },
       heap: {
-        current: this.snapshots[this.snapshots.length - 1].heapUsed,
+        current: this.snapshots[this.snapshots.length - 1]!.heapUsed,
         min: Math.min(...heapUsages),
         max: Math.max(...heapUsages),
         avg: heapUsages.reduce((sum, val) => sum + val, 0) / count,
-        growth: this.snapshots[this.snapshots.length - 1].heapUsed - this.snapshots[0].heapUsed,
+        growth: this.snapshots[this.snapshots.length - 1]!.heapUsed - this.snapshots[0]!.heapUsed,
       },
       rss: {
-        current: this.snapshots[this.snapshots.length - 1].rss,
+        current: this.snapshots[this.snapshots.length - 1]!.rss,
         min: Math.min(...rssUsages),
         max: Math.max(...rssUsages),
         avg: rssUsages.reduce((sum, val) => sum + val, 0) / count,
-        growth: this.snapshots[this.snapshots.length - 1].rss - this.snapshots[0].rss,
+        growth: this.snapshots[this.snapshots.length - 1]!.rss - this.snapshots[0]!.rss,
       },
     };
   }
@@ -394,14 +395,14 @@ export class MemoryMonitor extends EventEmitter {
     // Check if memory is consistently growing
     let growingCount = 0;
     for (let i = 1; i < heapUsages.length; i++) {
-      if (heapUsages[i] > heapUsages[i - 1]) {
+      if (heapUsages[i]! > heapUsages[i - 1]!) {
         growingCount++;
       }
     }
 
     // BUG FIX (BUG-001): Protect against division by zero
     const growthRatio = growingCount / Math.max(heapUsages.length - 1, 1);
-    const totalGrowth = heapUsages[heapUsages.length - 1] - heapUsages[0];
+    const totalGrowth = heapUsages[heapUsages.length - 1]! - heapUsages[0]!;
 
     const isLeaking = growthRatio > 0.7 && totalGrowth > threshold;
 
@@ -410,7 +411,7 @@ export class MemoryMonitor extends EventEmitter {
         windowSize,
         growthRatio,
         totalGrowth,
-        duration: recent[recent.length - 1].timestamp - recent[0].timestamp,
+        duration: recent[recent.length - 1]!.timestamp - recent[0]!.timestamp,
       });
     }
 

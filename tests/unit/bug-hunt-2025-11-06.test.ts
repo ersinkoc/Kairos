@@ -67,7 +67,7 @@ describe('Bug Hunt 2025-11-06', () => {
 
       // Test with the actual method (assuming it's accessible)
       const testDates = [friday, saturday, sunday, monday];
-      const result = (engine as any).applyObservedRules(testDates, observedRule);
+      const result = engine.applyObservedRules(testDates, observedRule);
 
       // Sunday and Monday should pass through (not weekends with custom config)
       // Friday and Saturday should be substituted
@@ -93,7 +93,7 @@ describe('Bug Hunt 2025-11-06', () => {
 
       // Should treat Saturday and Sunday as weekends by default
       const testDates = [saturday, sunday];
-      const result = (engine as any).applyObservedRules(testDates, observedRule);
+      const result = engine.applyObservedRules(testDates, observedRule);
 
       expect(result).toBeDefined();
       expect(Array.isArray(result)).toBe(true);
@@ -235,6 +235,7 @@ describe('Bug Hunt 2025-11-06', () => {
       // This should not throw an error
       expect(() => {
         calculator.allHolidays = holidays;
+        // eslint-disable-next-line no-self-assign -- kept from the original regression test
         calculator.findBaseHoliday = calculator['findBaseHoliday'];
         // Try to find by a name that doesn't exist
         const result = calculator['findBaseHoliday']('NonExistent');
@@ -256,6 +257,7 @@ describe('Bug Hunt 2025-11-06', () => {
       ];
 
       calculator.allHolidays = holidays;
+      // eslint-disable-next-line no-self-assign -- kept from the original regression test
       calculator.findBaseHoliday = calculator['findBaseHoliday'];
 
       // Case-insensitive search should work

@@ -1,4 +1,4 @@
-import { describe, test, expect } from '@jest/globals';
+import { describe, test, expect } from 'vitest';
 import kairos from '../../../src/core/plugin-system.js';
 import unixPlugin, { UnixTimestampParser } from '../../../src/plugins/parse/unix.js';
 

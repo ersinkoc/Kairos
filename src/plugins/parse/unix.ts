@@ -109,7 +109,7 @@ export default {
       return parsed ? kairos(parsed) : null;
     };
 
-    // eslint-disable-next-line @typescript-eslint/unbound-method
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- alias of the static kairos.unix, which does not use this
     kairos.fromUnix = kairos.unix;
 
     kairos.isUnixTimestamp = (input: string | number) => parser.isUnixTimestamp(input);

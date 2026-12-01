@@ -116,7 +116,6 @@ export class DateRange {
 
   count(): number {
     let count = 0;
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     for (const _ of this) {
       count++;
     }
@@ -168,7 +167,7 @@ export class DateRange {
       const chunkDates = dates.slice(i, i + size);
       if (chunkDates.length > 0) {
         chunks.push(
-          new DateRange(chunkDates[0], chunkDates[chunkDates.length - 1], this.unit, this.step)
+          new DateRange(chunkDates[0]!, chunkDates[chunkDates.length - 1]!, this.unit, this.step)
         );
       }
     }

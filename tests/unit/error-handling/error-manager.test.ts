@@ -507,8 +507,8 @@ describe('Advanced Error Handler', () => {
     };
 
     // Generate some errors
-    errorHandler.handleError(new Error('Test error 1'), context);
-    errorHandler.handleError(new Error('Test error 2'), context);
+    void errorHandler.handleError(new Error('Test error 1'), context);
+    void errorHandler.handleError(new Error('Test error 2'), context);
 
     const metrics = errorHandler.getErrorMetrics();
     expect(metrics.totalErrors).toBe(2);
@@ -622,7 +622,7 @@ describe('Error Monitor', () => {
   });
 
   test('should trigger alert callbacks', async () => {
-    const alertCallback = jest.fn();
+    const alertCallback = vi.fn();
     monitor.addAlertCallback(alertCallback);
 
     // Simulate critical error

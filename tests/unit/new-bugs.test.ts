@@ -9,12 +9,12 @@ import kairos from '../../src/index.js';
 
 describe('Bug 21: kairos(undefined) Handling', () => {
   it('should return invalid date for undefined input', () => {
-    const date = kairos(undefined as any);
+    const date = kairos(undefined);
     expect(date.isValid()).toBe(false);
   });
 
   it('should return invalid date for null input', () => {
-    const date = kairos(null as any);
+    const date = kairos(null);
     expect(date.isValid()).toBe(false);
   });
 
@@ -24,12 +24,12 @@ describe('Bug 21: kairos(undefined) Handling', () => {
   });
 
   it('should return invalid date for NaN', () => {
-    const date = kairos(NaN as any);
+    const date = kairos(NaN);
     expect(date.isValid()).toBe(false);
   });
 
   it('should return invalid date for empty object', () => {
-    const date = kairos({} as any);
+    const date = kairos({});
     expect(date.isValid()).toBe(false);
   });
 

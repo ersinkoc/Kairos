@@ -27,28 +27,28 @@ export class FlexibleParser {
     // ISO 8601 variations
     {
       regex: /^(\d{4})-(\d{2})-(\d{2})$/,
-      parse: (m: RegExpMatchArray) => ymd(+m[1], +m[2] - 1, +m[3]),
+      parse: (m: RegExpMatchArray) => ymd(+m[1]!, +m[2]! - 1, +m[3]!),
     },
     {
       regex: /^(\d{4})\/(\d{2})\/(\d{2})$/,
-      parse: (m: RegExpMatchArray) => ymd(+m[1], +m[2] - 1, +m[3]),
+      parse: (m: RegExpMatchArray) => ymd(+m[1]!, +m[2]! - 1, +m[3]!),
     },
     {
       regex: /^(\d{4})\.(\d{2})\.(\d{2})$/,
-      parse: (m: RegExpMatchArray) => ymd(+m[1], +m[2] - 1, +m[3]),
+      parse: (m: RegExpMatchArray) => ymd(+m[1]!, +m[2]! - 1, +m[3]!),
     },
 
     // US format (MM/DD/YYYY)
     {
       regex: /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/,
-      parse: (m: RegExpMatchArray) => ymd(+m[3], +m[1] - 1, +m[2]),
+      parse: (m: RegExpMatchArray) => ymd(+m[3]!, +m[1]! - 1, +m[2]!),
       us: true,
     },
 
     // European format (DD/MM/YYYY or DD.MM.YYYY)
     {
       regex: /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/,
-      parse: (m: RegExpMatchArray) => ymd(+m[3], +m[2] - 1, +m[1]),
+      parse: (m: RegExpMatchArray) => ymd(+m[3]!, +m[2]! - 1, +m[1]!),
       european: true,
     },
 
@@ -61,43 +61,43 @@ export class FlexibleParser {
     // European format: DD-MM-YYYY (only used when options.european = true)
     {
       regex: /^(\d{1,2})-(\d{1,2})-(\d{4})$/,
-      parse: (m: RegExpMatchArray) => ymd(+m[3], +m[2] - 1, +m[1]), // European: DD-MM-YYYY
+      parse: (m: RegExpMatchArray) => ymd(+m[3]!, +m[2]! - 1, +m[1]!), // European: DD-MM-YYYY
       european: true,
     },
     // US format: MM-DD-YYYY (used when options.european = false or undefined)
     {
       regex: /^(\d{1,2})-(\d{1,2})-(\d{4})$/,
-      parse: (m: RegExpMatchArray) => ymd(+m[3], +m[1] - 1, +m[2]), // US: MM-DD-YYYY
+      parse: (m: RegExpMatchArray) => ymd(+m[3]!, +m[1]! - 1, +m[2]!), // US: MM-DD-YYYY
       us: true,
     },
 
     // With time
     {
       regex: /^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})$/,
-      parse: (m: RegExpMatchArray) => ymd(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]),
+      parse: (m: RegExpMatchArray) => ymd(+m[1]!, +m[2]! - 1, +m[3]!, +m[4]!, +m[5]!),
     },
     {
       regex: /^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2}):(\d{2})$/,
-      parse: (m: RegExpMatchArray) => ymd(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]),
+      parse: (m: RegExpMatchArray) => ymd(+m[1]!, +m[2]! - 1, +m[3]!, +m[4]!, +m[5]!, +m[6]!),
     },
     {
       regex: /^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})$/,
-      parse: (m: RegExpMatchArray) => ymd(+m[3], +m[1] - 1, +m[2], +m[4], +m[5]),
+      parse: (m: RegExpMatchArray) => ymd(+m[3]!, +m[1]! - 1, +m[2]!, +m[4]!, +m[5]!),
     },
     {
       regex: /^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2}):(\d{2})$/,
-      parse: (m: RegExpMatchArray) => ymd(+m[3], +m[1] - 1, +m[2], +m[4], +m[5], +m[6]),
+      parse: (m: RegExpMatchArray) => ymd(+m[3]!, +m[1]! - 1, +m[2]!, +m[4]!, +m[5]!, +m[6]!),
     },
 
     // European date format DD.MM.YYYY with time
     {
       regex: /^(\d{1,2})\.(\d{1,2})\.(\d{4})\s+(\d{1,2}):(\d{2})$/,
-      parse: (m: RegExpMatchArray) => ymd(+m[3], +m[2] - 1, +m[1], +m[4], +m[5]),
+      parse: (m: RegExpMatchArray) => ymd(+m[3]!, +m[2]! - 1, +m[1]!, +m[4]!, +m[5]!),
       european: true,
     },
     {
       regex: /^(\d{1,2})\.(\d{1,2})\.(\d{4})\s+(\d{1,2}):(\d{2}):(\d{2})$/,
-      parse: (m: RegExpMatchArray) => ymd(+m[3], +m[2] - 1, +m[1], +m[4], +m[5], +m[6]),
+      parse: (m: RegExpMatchArray) => ymd(+m[3]!, +m[2]! - 1, +m[1]!, +m[4]!, +m[5]!, +m[6]!),
       european: true,
     },
 
@@ -124,61 +124,61 @@ export class FlexibleParser {
     // Relative time
     {
       regex: /^(\d+)\s+(second|seconds|sec|s)\s+ago$/i,
-      parse: (m: RegExpMatchArray) => new Date(Date.now() - +m[1] * 1000),
+      parse: (m: RegExpMatchArray) => new Date(Date.now() - +m[1]! * 1000),
     },
     {
       regex: /^(\d+)\s+(minute|minutes|min|m)\s+ago$/i,
-      parse: (m: RegExpMatchArray) => new Date(Date.now() - +m[1] * 60000),
+      parse: (m: RegExpMatchArray) => new Date(Date.now() - +m[1]! * 60000),
     },
     {
       regex: /^(\d+)\s+(hour|hours|hr|h)\s+ago$/i,
-      parse: (m: RegExpMatchArray) => new Date(Date.now() - +m[1] * 3600000),
+      parse: (m: RegExpMatchArray) => new Date(Date.now() - +m[1]! * 3600000),
     },
     {
       regex: /^(\d+)\s+(day|days|d)\s+ago$/i,
-      parse: (m: RegExpMatchArray) => shiftDays(-m[1]),
+      parse: (m: RegExpMatchArray) => shiftDays(-m[1]!),
     },
     {
       regex: /^(\d+)\s+(week|weeks|w)\s+ago$/i,
-      parse: (m: RegExpMatchArray) => shiftDays(-m[1] * 7),
+      parse: (m: RegExpMatchArray) => shiftDays(-m[1]! * 7),
     },
     {
       regex: /^(\d+)\s+(month|months)\s+ago$/i,
-      parse: (m: RegExpMatchArray) => shiftMonths(-m[1]),
+      parse: (m: RegExpMatchArray) => shiftMonths(-m[1]!),
     },
     {
       regex: /^(\d+)\s+(year|years|yr|y)\s+ago$/i,
-      parse: (m: RegExpMatchArray) => shiftMonths(-m[1] * 12),
+      parse: (m: RegExpMatchArray) => shiftMonths(-m[1]! * 12),
     },
 
     // Future relative time
     {
       regex: /^in\s+(\d+)\s+(second|seconds|sec|s)$/i,
-      parse: (m: RegExpMatchArray) => new Date(Date.now() + +m[1] * 1000),
+      parse: (m: RegExpMatchArray) => new Date(Date.now() + +m[1]! * 1000),
     },
     {
       regex: /^in\s+(\d+)\s+(minute|minutes|min|m)$/i,
-      parse: (m: RegExpMatchArray) => new Date(Date.now() + +m[1] * 60000),
+      parse: (m: RegExpMatchArray) => new Date(Date.now() + +m[1]! * 60000),
     },
     {
       regex: /^in\s+(\d+)\s+(hour|hours|hr|h)$/i,
-      parse: (m: RegExpMatchArray) => new Date(Date.now() + +m[1] * 3600000),
+      parse: (m: RegExpMatchArray) => new Date(Date.now() + +m[1]! * 3600000),
     },
     {
       regex: /^in\s+(\d+)\s+(day|days|d)$/i,
-      parse: (m: RegExpMatchArray) => shiftDays(+m[1]),
+      parse: (m: RegExpMatchArray) => shiftDays(+m[1]!),
     },
     {
       regex: /^in\s+(\d+)\s+(week|weeks|w)$/i,
-      parse: (m: RegExpMatchArray) => shiftDays(+m[1] * 7),
+      parse: (m: RegExpMatchArray) => shiftDays(+m[1]! * 7),
     },
     {
       regex: /^in\s+(\d+)\s+(month|months)$/i,
-      parse: (m: RegExpMatchArray) => shiftMonths(+m[1]),
+      parse: (m: RegExpMatchArray) => shiftMonths(+m[1]!),
     },
     {
       regex: /^in\s+(\d+)\s+(year|years|yr|y)$/i,
-      parse: (m: RegExpMatchArray) => shiftMonths(+m[1] * 12),
+      parse: (m: RegExpMatchArray) => shiftMonths(+m[1]! * 12),
     },
 
     // Month names
@@ -199,7 +199,7 @@ export class FlexibleParser {
           nov: 10,
           dec: 11,
         };
-        return ymd(+m[3], months[m[1].toLowerCase()], +m[2]);
+        return ymd(+m[3]!, months[m[1]!.toLowerCase()]!, +m[2]!);
       },
     },
     {
@@ -220,19 +220,19 @@ export class FlexibleParser {
           november: 10,
           december: 11,
         };
-        return ymd(+m[3], months[m[2].toLowerCase()], +m[1]);
+        return ymd(+m[3]!, months[m[2]!.toLowerCase()]!, +m[1]!);
       },
     },
 
     // Special formats
     {
       regex: /^(\d{4})(\d{2})(\d{2})$/,
-      parse: (m: RegExpMatchArray) => ymd(+m[1], +m[2] - 1, +m[3]),
+      parse: (m: RegExpMatchArray) => ymd(+m[1]!, +m[2]! - 1, +m[3]!),
     }, // YYYYMMDD
     {
       regex: /^(\d{8})$/,
       parse: (m: RegExpMatchArray) =>
-        ymd(+m[1].slice(0, 4), +m[1].slice(4, 6) - 1, +m[1].slice(6, 8)),
+        ymd(+m[1]!.slice(0, 4), +m[1]!.slice(4, 6) - 1, +m[1]!.slice(6, 8)),
     }, // YYYYMMDD as single number
   ];
 
@@ -275,7 +275,7 @@ export class FlexibleParser {
 
               // Check for obviously invalid month/day values that would cause rollover
               // Reject if any part is clearly invalid (> 31) OR both parts are > 12
-              if (parts[0] > 31 || parts[1] > 31 || (parts[0] > 12 && parts[1] > 12)) {
+              if (parts[0]! > 31 || parts[1]! > 31 || (parts[0]! > 12 && parts[1]! > 12)) {
                 continue;
               }
 
@@ -286,12 +286,12 @@ export class FlexibleParser {
 
               if (options?.european) {
                 // European format: DD-MM-YYYY
-                expectedDay = parts[0];
-                expectedMonth = parts[1] - 1;
+                expectedDay = parts[0]!;
+                expectedMonth = parts[1]! - 1;
               } else {
                 // US format: MM-DD-YYYY
-                expectedMonth = parts[0] - 1;
-                expectedDay = parts[1];
+                expectedMonth = parts[0]! - 1;
+                expectedDay = parts[1]!;
               }
 
               // Verify the date components haven't changed due to rollover

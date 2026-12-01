@@ -716,12 +716,12 @@ describe('Bug Fixes Verification', () => {
 
   describe('Bug 21: kairos(undefined) and kairos(null) Handling', () => {
     it('should return invalid date for explicit undefined', () => {
-      const date = kairos(undefined as any);
+      const date = kairos(undefined);
       expect(date.isValid()).toBe(false);
     });
 
     it('should return invalid date for null', () => {
-      const date = kairos(null as any);
+      const date = kairos(null);
       expect(date.isValid()).toBe(false);
     });
 

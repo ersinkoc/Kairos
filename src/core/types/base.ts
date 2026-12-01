@@ -129,7 +129,8 @@ export interface KairosPlugin {
 export interface KairosStatic {
   (input?: KairosInput): KairosInstance;
   use(plugin: KairosPlugin | KairosPlugin[]): KairosStatic;
-  extend(methods: Record<string, (...args: any[]) => any>): void;
+  /** Adds instance methods; `this` inside them is the Kairos instance. */
+  extend(methods: Record<string, (this: KairosInstance, ...args: any[]) => any>): void;
   /** Without an argument: the current locale code. With one: switches locale and returns kairos. */
   locale(): string;
   locale(name: string): KairosStatic;

@@ -138,7 +138,7 @@ describe('Memory Management System', () => {
       }
     });
 
-    test('should handle memory alerts', (done) => {
+    test('should handle memory alerts', async () => {
       // Set very low thresholds to trigger alerts
       KairosCore.enableMemoryMonitoring({
         heapUsed: { warning: 1, critical: 2, emergency: 3 },
@@ -157,11 +157,9 @@ describe('Memory Management System', () => {
         instances.push(kairos(`2024-01-${(i % 28) + 1}`));
       }
 
-      setTimeout(() => {
-        // Even if alerts don't trigger, the test should pass
-        expect(alertCount).toBeGreaterThanOrEqual(0);
-        done();
-      }, 1000);
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      // Even if alerts don't trigger, the test should pass
+      expect(alertCount).toBeGreaterThanOrEqual(0);
     });
   });
 

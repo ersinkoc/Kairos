@@ -326,7 +326,7 @@ describe('Holiday Engine', () => {
         yearHolidays.forEach((holiday: any) => {
           const rule = fixedHolidays.find((h: any) => h.name === holiday.name);
           if (rule && rule.type === 'fixed') {
-            const fixedRule = rule.rule as any;
+            const fixedRule = rule.rule;
             expect(holiday.date.getMonth() + 1).toBe(fixedRule.month);
             // For observed holidays, the day might shift due to weekends
             // Just check that it's in the same month and within reasonable range

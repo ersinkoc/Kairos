@@ -130,7 +130,7 @@ export class Duration {
     const weekOnlyMatch = input.match(/^P(\d+)W$/);
     if (weekOnlyMatch) {
       return {
-        weeks: parseInt(weekOnlyMatch[1], 10),
+        weeks: parseInt(weekOnlyMatch[1]!, 10),
       };
     }
 
@@ -159,8 +159,8 @@ export class Duration {
     if (simpleMatch) {
       const [, amount, unit] = simpleMatch;
       const obj: DurationObject = {};
-      const normalizedUnit = this.normalizeUnit(unit);
-      obj[normalizedUnit as keyof DurationObject] = parseFloat(amount);
+      const normalizedUnit = this.normalizeUnit(unit!);
+      obj[normalizedUnit as keyof DurationObject] = parseFloat(amount!);
       return obj;
     }
 

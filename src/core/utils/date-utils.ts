@@ -110,7 +110,7 @@ export function daysInMonth(year: number, month: number): number {
     30,
     31,
   ];
-  return lengths[normalizedMonth];
+  return lengths[normalizedMonth]!;
 }
 
 export function getParts(date: Date, utc: boolean): DateParts {

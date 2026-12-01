@@ -91,7 +91,7 @@ export class NthWeekdayCalculator implements HolidayCalculator {
       throw new Error(`Invalid weekday: ${weekday}. Must be 0-6 (Sunday-Saturday).`);
     }
     const names = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-    return names[weekday];
+    return names[weekday]!;
   }
 
   private getMonthName(month: number): string {
@@ -113,7 +113,7 @@ export class NthWeekdayCalculator implements HolidayCalculator {
       'November',
       'December',
     ];
-    return names[month];
+    return names[month]!;
   }
 }
 

@@ -1,4 +1,4 @@
-import { describe, test, expect } from '@jest/globals';
+import { describe, test, expect } from 'vitest';
 import kairos from '../../../src/core/plugin-system.js';
 import rfc2822Plugin, { RFC2822Parser } from '../../../src/plugins/parse/rfc2822.js';
 

@@ -1,4 +1,4 @@
-import { describe, test, expect } from '@jest/globals';
+import { describe, test, expect } from 'vitest';
 import kairos from '../../../src/core/plugin-system.js';
 import flexiblePlugin, { FlexibleParser } from '../../../src/plugins/parse/flexible.js';
 
@@ -315,7 +315,7 @@ describe('Flexible Parser Plugin', () => {
 
     test('should provide natural language shortcuts', () => {
       // Fixed clock on a month boundary so the assertions are deterministic
-      jest.useFakeTimers({ now: new Date(2024, 0, 31, 12, 0, 0) });
+      vi.useFakeTimers({ now: new Date(2024, 0, 31, 12, 0, 0) });
       let today: any;
       let tomorrow: any;
       let yesterday: any;
@@ -324,7 +324,7 @@ describe('Flexible Parser Plugin', () => {
         tomorrow = kairos.tomorrow();
         yesterday = kairos.yesterday();
       } finally {
-        jest.useRealTimers();
+        vi.useRealTimers();
       }
 
       expect(today).toBeDefined();

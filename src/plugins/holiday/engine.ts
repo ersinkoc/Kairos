@@ -366,7 +366,7 @@ export class HolidayEngine implements IHolidayEngine {
     // Check current year
     const currentYearHolidays = this.getHolidaysForYear(year, holidays);
     for (let i = currentYearHolidays.length - 1; i >= 0; i--) {
-      const holiday = currentYearHolidays[i];
+      const holiday = currentYearHolidays[i]!;
       if (holiday.date < before) {
         return holiday;
       }

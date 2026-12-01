@@ -6,7 +6,7 @@
  * (UTC, America/New_York, Australia/Sydney, Asia/Kolkata, Europe/London) and
  * `npm run test:coverage` runs it in America/New_York.
  */
-import { describe, test, expect, jest, afterEach } from '@jest/globals';
+import { describe, test, expect, vi, afterEach } from 'vitest';
 import kairos from '../../src/core/plugin-system.js';
 import * as indexModule from '../../src/index.js';
 import isoPlugin, { ISOParser } from '../../src/plugins/parse/iso.js';
@@ -281,7 +281,7 @@ describe('parsing', () => {
   });
 
   test('flexible relative phrases use calendar arithmetic', () => {
-    jest.useFakeTimers({ now: new Date(2024, 2, 31, 12, 0, 0) });
+    vi.useFakeTimers({ now: new Date(2024, 2, 31, 12, 0, 0) });
     try {
       expect(kairos.parseFlexible('1 month ago').format()).toBe('2024-02-29');
       expect(kairos.parseFlexible('in 2 days').format('YYYY-MM-DD HH:mm')).toBe('2024-04-02 12:00');
@@ -289,7 +289,7 @@ describe('parsing', () => {
         '2024-03-24 12:00'
       );
     } finally {
-      jest.useRealTimers();
+      vi.useRealTimers();
     }
   });
 });
@@ -503,7 +503,7 @@ describe('plugins', () => {
 
 describe('plugin system', () => {
   test('use() accepts module namespace objects (CommonJS require of the ESM build)', () => {
-    const namespace = { default: { name: 'ns-test-plugin', install: jest.fn() }, other: 1 };
+    const namespace = { default: { name: 'ns-test-plugin', install: vi.fn() }, other: 1 };
     kairos.use(namespace as any);
     expect(namespace.default.install).toHaveBeenCalledTimes(1);
     expect(kairos.plugins.has('ns-test-plugin')).toBe(true);
@@ -571,7 +571,7 @@ describe('timers do not keep the process alive', () => {
   });
 
   test('operation timeouts are cleared once the operation settles', async () => {
-    const clearSpy = jest.spyOn(globalThis, 'clearTimeout');
+    const clearSpy = vi.spyOn(globalThis, 'clearTimeout');
     try {
       const result = await executeWithErrorHandling({
         name: 'op',

@@ -83,13 +83,14 @@ export class RFC2822Parser {
 
     const [, weekday, day, month, year, hour, minute, second, timezone, offset] = match;
 
-    const parsedYear = parseInt(year, 10);
+    // day, month, year, hour and minute are required groups of RFC2822_REGEX
+    const parsedYear = parseInt(year!, 10);
     const fullYear =
       parsedYear < 100 ? (parsedYear < 50 ? 2000 + parsedYear : 1900 + parsedYear) : parsedYear;
 
-    const parsedDay = parseInt(day, 10);
-    const parsedHour = parseInt(hour, 10);
-    const parsedMinute = parseInt(minute, 10);
+    const parsedDay = parseInt(day!, 10);
+    const parsedHour = parseInt(hour!, 10);
+    const parsedMinute = parseInt(minute!, 10);
     const parsedSecond = second ? parseInt(second, 10) : 0;
 
     // Validate ranges
@@ -100,7 +101,7 @@ export class RFC2822Parser {
 
     const date = new Date(
       fullYear,
-      RFC2822Parser.MONTHS[month],
+      RFC2822Parser.MONTHS[month!]!,
       parsedDay,
       parsedHour,
       parsedMinute,
@@ -111,7 +112,7 @@ export class RFC2822Parser {
     // Check if date was adjusted (e.g., day 32 became Feb 1)
     if (
       date.getDate() !== parsedDay ||
-      date.getMonth() !== RFC2822Parser.MONTHS[month] ||
+      date.getMonth() !== RFC2822Parser.MONTHS[month!] ||
       date.getFullYear() !== fullYear
     ) {
       return null;
@@ -119,7 +120,7 @@ export class RFC2822Parser {
 
     // Handle timezone offset
     if (timezone) {
-      const offsetMinutes = RFC2822Parser.TIMEZONE_OFFSETS[timezone] * 60;
+      const offsetMinutes = RFC2822Parser.TIMEZONE_OFFSETS[timezone]! * 60;
       date.setMinutes(date.getMinutes() - offsetMinutes);
     } else if (offset) {
       const sign = offset[0] === '+' ? 1 : -1;

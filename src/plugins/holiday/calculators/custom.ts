@@ -21,6 +21,7 @@ export class CustomCalculator implements HolidayCalculator {
         throw new Error(`Custom rule '${rule.name}' must return Date or Date[]`);
       }
     } catch (error) {
+      // eslint-disable-next-line preserve-caught-error -- 1.x error shape: the message carries the cause
       throw new Error(
         `Error calculating custom rule '${rule.name}': ${error instanceof Error ? error.message : String(error)}`
       );

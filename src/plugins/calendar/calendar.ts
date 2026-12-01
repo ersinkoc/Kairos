@@ -198,7 +198,7 @@ const calendarPlugin: KairosPlugin = {
       },
 
       weekYear(): number {
-        return this.year() as number;
+        return this.year();
       },
 
       dayOfYear(value?: number): number | KairosInstance {
@@ -209,7 +209,7 @@ const calendarPlugin: KairosPlugin = {
         }
 
         // Create date for the given day of year
-        const year = this.year() as number;
+        const year = this.year();
         const yearStart = new Date(year, 0, 1);
         // Add (value - 1) days to January 1st
         yearStart.setDate(yearStart.getDate() + value - 1);
@@ -221,11 +221,11 @@ const calendarPlugin: KairosPlugin = {
       },
 
       daysInYear(): number {
-        return CalendarCalculator.getDaysInYear(this.year() as number);
+        return CalendarCalculator.getDaysInYear(this.year());
       },
 
       isLeapYear(): boolean {
-        return CalendarCalculator.isLeapYear(this.year() as number);
+        return CalendarCalculator.isLeapYear(this.year());
       },
 
       weekOfMonth(): number {
@@ -239,28 +239,26 @@ const calendarPlugin: KairosPlugin = {
       startOfQuarter(): KairosInstance {
         const quarter = this.quarter() as number;
         const month = (quarter - 1) * 3;
-        return kairos(new Date(this.year() as number, month, 1)).startOf('day');
+        return kairos(new Date(this.year(), month, 1)).startOf('day');
       },
 
       endOfQuarter(): KairosInstance {
         const quarter = this.quarter() as number;
         const month = quarter * 3;
-        return kairos(new Date(this.year() as number, month, 0)).endOf('day');
+        return kairos(new Date(this.year(), month, 0)).endOf('day');
       },
 
       startOfWeek(startDay = 0): KairosInstance {
         const clone = this.clone();
         const day = clone.day();
-        // eslint-disable-next-line @typescript-eslint/restrict-plus-operands
-        const diff = (day < startDay ? -7 : 0) + startDay - (day as number);
+        const diff = (day < startDay ? -7 : 0) + startDay - day;
         return clone.add(diff, 'days').startOf('day');
       },
 
       endOfWeek(startDay = 0): KairosInstance {
         const clone = this.clone();
         const day = clone.day();
-        // eslint-disable-next-line @typescript-eslint/restrict-plus-operands
-        const diff = (day < startDay ? -7 : 0) + startDay - (day as number) + 6;
+        const diff = (day < startDay ? -7 : 0) + startDay - day + 6;
         return clone.add(diff, 'days').endOf('day');
       },
 
@@ -297,12 +295,12 @@ const calendarPlugin: KairosPlugin = {
       },
 
       weeksInYear(): number {
-        const lastDay = kairos(new Date(this.year() as number, 11, 31));
+        const lastDay = kairos(new Date(this.year(), 11, 31));
         return CalendarCalculator.getWeek(lastDay.toDate());
       },
 
       isoWeeksInYear(): number {
-        const year = this.year() as number;
+        const year = this.year();
         const lastWeek = CalendarCalculator.getISOWeek(new Date(year, 11, 31));
 
         // If last week is 1, then the year has 52 weeks

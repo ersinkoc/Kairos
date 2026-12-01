@@ -279,7 +279,7 @@ export class TimezoneManager {
     if (!match) return 0;
 
     const [, sign, hours, minutes] = match;
-    const offset = parseInt(hours, 10) * 60 + parseInt(minutes, 10);
+    const offset = parseInt(hours!, 10) * 60 + parseInt(minutes!, 10);
     return sign === '-' ? -offset : offset;
   }
 
@@ -328,7 +328,7 @@ export default {
       },
 
       // Get timezone offset
-      utcOffset(offset?: number): number | any {
+      utcOffset(offset?: number): any {
         if (offset === undefined) {
           return (this as any)._isUTC ? 0 : -this.toDate().getTimezoneOffset();
         }

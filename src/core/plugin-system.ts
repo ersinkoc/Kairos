@@ -288,7 +288,7 @@ export class KairosCore {
     }
 
     if (Array.isArray(input)) {
-      return this.parseArray(input as unknown[], utc);
+      return this.parseArray(input, utc);
     }
 
     if (typeof input === 'object') {
@@ -368,7 +368,8 @@ export class KairosCore {
       return new Date(NaN);
     }
     const [year, month = 0, day = 1, hour = 0, minute = 0, second = 0, ms = 0] = values as number[];
-    return makeValidDate(utc, year, month, day, hour, minute, second, ms) ?? new Date(NaN);
+    // values.length >= 1, checked above
+    return makeValidDate(utc, year!, month, day, hour, minute, second, ms) ?? new Date(NaN);
   }
 
   private parseObject(like: DateLike & { date?: unknown }, utc: boolean): Date {
@@ -654,7 +655,7 @@ export class KairosCore {
       minute: [1, 'minute'],
       second: [1, 'second'],
     };
-    const [amount, addUnit] = step[normalizedUnit];
+    const [amount, addUnit] = step[normalizedUnit]!;
     const start = this.startOf(normalizedUnit) as unknown as KairosCore;
     let next: KairosCore;
     if (normalizedUnit === 'hour' || normalizedUnit === 'minute' || normalizedUnit === 'second') {
@@ -671,7 +672,7 @@ export class KairosCore {
             : addUnit === 'week'
               ? [p.year, p.month, p.day + 7]
               : [p.year, p.month, p.day + 1];
-      next = start.atParts(nextParts[0], nextParts[1], nextParts[2], 0, 0, 0, 0) as any;
+      next = start.atParts(nextParts[0]!, nextParts[1]!, nextParts[2]!, 0, 0, 0, 0) as any;
     }
     const clone = this.clone() as unknown as KairosCore;
     clone._date = new Date(next.valueOf() - 1);
@@ -956,7 +957,7 @@ const NO_ARG = Symbol('NO_ARG');
  */
 function kairos(input?: KairosInput): KairosInstance {
   if (arguments.length === 0) {
-    return new KairosCore(NO_ARG as any) as KairosInstance;
+    return new KairosCore(NO_ARG) as KairosInstance;
   }
   return new KairosCore(input) as KairosInstance;
 }
@@ -972,7 +973,7 @@ function kairos(input?: KairosInput): KairosInstance {
  */
 (kairos as any).utc = function (input?: KairosInput) {
   if (arguments.length === 0) {
-    return new KairosCore(NO_ARG as any, true);
+    return new KairosCore(NO_ARG, true);
   }
   return new KairosCore(input, true);
 };

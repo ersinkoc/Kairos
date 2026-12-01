@@ -2,6 +2,41 @@
 
 All significant changes to Kairos are documented here.
 
+## [Unreleased]
+
+### Changed
+
+- Built with tsup instead of tsc + rollup. `import` resolves to the same files as before
+  (`dist/index.js`, `dist/plugins/**.js`); `require()` now loads `.cjs` files next to them
+  (`dist/index.cjs`, `dist/plugins/**/*.cjs`, with `.d.cts` declarations) instead of the
+  separate `dist/cjs/` tree. `main` is now `./dist/index.cjs` and `types`
+  `./dist/index.d.cts`. Every entry exposes the same exports as before (checked for ESM,
+  CommonJS and the declarations of all 32 entries).
+- The code shared by the main entry and the plugin subpaths lives in shared chunks
+  (`dist/chunk-*.js` / `.cjs`), so a plugin imported from a subpath is still the same
+  object as the one exported by the main entry. The per-module files under `dist/core/`
+  and `dist/cjs/` are no longer shipped; the `exports` map never allowed importing them.
+- `typesVersions` was added for the `./plugins/*` and `./plugins/locale/*` subpaths, so
+  TypeScript's legacy `node10` resolution finds their types.
+- Types: `KairosStatic#extend()` now types `this` in the added methods as the Kairos
+  instance (it matches `KairosCore.extend`); methods written against the old loose type
+  still compile.
+- The browser bundles (`dist/kairos.umd[.min].js`, `kairos.iife[.min].js`,
+  `kairos.esm[.min].js`, `kairos.modern.js`) are built with tsup and the same terser
+  settings, and behave the same. The minified bundles now keep class names
+  (`kairos().constructor.name` is `KairosCore` instead of a mangled name); they are about
+  2 KB larger gzipped and stay within the size-limit budgets.
+
+### Internal
+
+- Tooling: adopted oxog-standard. Tests run on vitest 4 instead of jest (every test kept;
+  `test:tz` still runs the whole suite in five time zones; coverage thresholds unchanged,
+  and new tests for the format-tokens plugin and the LRU cache keep
+  v8 coverage above them); `noUncheckedIndexedAccess` is on for `src`; lint is ESLint 10 with typescript-eslint
+  recommended-type-checked (the 1.x exemptions for `any` in `src` are kept); TypeScript
+  5.9 with the shared base config; managed CI and Trusted Publishing release workflows;
+  packed-archive checks with publint and Are The Types Wrong.
+
 ## [1.2.0] - 2026-11-30
 
 This release fixes a large set of correctness bugs found by running the README

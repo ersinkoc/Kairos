@@ -23,10 +23,10 @@ describe('Calendar Plugin', () => {
 
     it('should set the quarter', () => {
       const date = kairos('2024-01-15');
-      const q2 = date.quarter(2) as any;
+      const q2 = date.quarter(2);
       expect(q2.month()).toBe(4); // April
 
-      const q4 = date.quarter(4) as any;
+      const q4 = date.quarter(4);
       expect(q4.month()).toBe(10); // October
     });
 
@@ -147,7 +147,7 @@ describe('Calendar Plugin', () => {
 
     it('should set day of year', () => {
       const date = kairos('2024-01-01');
-      const day100 = date.dayOfYear(100) as any;
+      const day100 = date.dayOfYear(100);
       expect(day100.format('YYYY-MM-DD')).toBe('2024-04-09');
     });
 

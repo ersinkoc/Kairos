@@ -11,18 +11,17 @@ Kairos is a zero-dependency JavaScript date/time library with a modular plugin a
 ### Build Commands
 
 ```bash
-npm run build          # Clean build: ESM (dist/), CommonJS (dist/cjs/) and browser bundles
-npm run build:esm      # tsc -> dist/
-npm run build:cjs      # tsc -> dist/cjs/ (+ dist/cjs/package.json with "type": "commonjs")
-npm run build:browser  # rollup UMD/IIFE/ESM bundles (src/browser.ts is the UMD/IIFE entry)
-npm run clean          # Remove dist directory
+npm run build          # Clean build with tsup (tsup.config.ts): ESM (.js) + CommonJS (.cjs) with
+                       # .d.ts/.d.cts for the main entry and every plugin, plus the browser
+                       # bundles dist/kairos.{umd,iife,esm}[.min].js and kairos.modern.js
+                       # (src/browser.ts is the UMD/IIFE entry)
 ```
 
 ### Test Commands
 
 ```bash
-npm test               # Jest (once)
-npm run test:coverage  # Jest with enforced coverage thresholds, TZ=America/New_York
+npm test               # vitest (once)
+npm run test:coverage  # vitest with enforced coverage thresholds, TZ=America/New_York
 npm run test:tz        # Whole suite under UTC, New York, Sydney, Kolkata and London
 npm run test:package   # Pack, install and check the archive as a consumer (ESM, CJS, types)
 npm run test:unit      # Unit tests only
@@ -86,14 +85,14 @@ The holiday system uses calculator strategies for different holiday types:
 - **Integration Tests** (`tests/integration/`): Test cross-component functionality
 - **Performance Tests** (`tests/performance/`): Benchmark critical operations
 - **Setup** (`tests/setup.ts`): Global test configuration with all plugins loaded
-- Tests use Jest with ts-jest for TypeScript support
-- Coverage thresholds are enforced in jest.config.cjs
+- Tests use vitest (globals; tests/setup.ts is a setup file)
+- Coverage thresholds are enforced in vitest.config.ts
 
 ### Build Process
 
-1. TypeScript compilation to ES2020 modules
-2. Rollup bundles for browser (UMD format)
-3. Source maps and type declarations included
+1. tsup (esbuild) builds ES2020 ESM + CommonJS with shared chunks, so plugin subpaths and the main entry share one plugin system
+2. tsup also builds the browser bundles (UMD via a wrapper around the CommonJS build, IIFE, ESM; minified with terser)
+3. Type declarations included (.d.ts and .d.cts); source maps are not published
 4. Tree-shaking supported via ES modules
 
 ## Key Implementation Notes
@@ -104,7 +103,7 @@ The holiday system uses calculator strategies for different holiday types:
 
 3. **Type Safety**: Strict TypeScript configuration enforces null checks, unused variables, and exact optional properties.
 
-4. **Module Resolution**: Uses `.js` extensions in imports for ES module compatibility. The `moduleNameMapper` in Jest config handles this.
+4. **Module Resolution**: Uses `.js` extensions in imports for ES module compatibility (vitest and tsup resolve them to the .ts sources).
 
 5. **Locale Management**: Locales must be registered before switching. Default is 'en-US' after loading locale plugins.
 
@@ -118,7 +117,7 @@ The holiday system uses calculator strategies for different holiday types:
 
 1. Create plugin file in appropriate `src/plugins/` subdirectory
 2. Implement `KairosPlugin` interface
-3. Export from `src/index.ts` for public API
+3. Export from `src/index.ts` for public API (every file under `src/plugins/` is built and exported as `@oxog/kairos/plugins/<path>`; add a sample to `oxog.packageCheck.patternSamples` in package.json so `test:package` loads it)
 4. Add tests in corresponding `tests/unit/` directory
 5. Update documentation
 
@@ -142,6 +141,6 @@ const isHoliday = kairos('2024-12-25').isHoliday();
 - `src/index.ts`: Main entry point and exports
 - `src/core/plugin-system.ts`: Core Kairos class
 - `tests/setup.ts`: Test configuration and utilities
-- `jest.config.cjs`: Jest test configuration
-- `tsconfig.json`: TypeScript compiler configuration
-- `rollup.config.modern.js`: Browser bundle configuration
+- `vitest.config.ts`: test configuration
+- `tsconfig.json`: TypeScript configuration (extends the managed tsconfig.base.json)
+- `tsup.config.ts`: library and browser bundle build
