@@ -4,6 +4,8 @@ All significant changes to Kairos are documented here.
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-02
+
 ### Fixed
 
 - **Plugin collision warnings never reached browser development builds.** `NODE_ENV` was read
