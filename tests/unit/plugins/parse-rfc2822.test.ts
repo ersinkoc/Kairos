@@ -94,8 +94,8 @@ describe('RFC 2822 Parser Plugin', () => {
 
       const testCases = [
         { input: 'Tue, 15 Jan 08 21:52:07 +0000', expectedYear: 2008 },
-        { input: 'Tue, 15 Jan 99 21:52:07 +0000', expectedYear: 1999 },
-        { input: 'Tue, 15 Jan 25 21:52:07 +0000', expectedYear: 2025 },
+        { input: 'Fri, 15 Jan 99 21:52:07 +0000', expectedYear: 1999 },
+        { input: 'Wed, 15 Jan 25 21:52:07 +0000', expectedYear: 2025 },
       ];
 
       testCases.forEach(({ input, expectedYear }) => {
@@ -208,9 +208,9 @@ describe('RFC 2822 Parser Plugin', () => {
       const correctWeekday = kairos.parseRFC2822('Tue, 15 Jan 2008 21:52:07 +0000');
       expect(correctWeekday).not.toBeNull();
 
-      // Wrong weekday should still parse but might show warning
-      const wrongWeekday = kairos.parseRFC2822('Wed, 15 Jan 2008 21:52:07 +0000');
-      expect(wrongWeekday).not.toBeNull();
+      // RFC 5322: the day-of-week must match the date, so a wrong weekday is rejected
+      expect(kairos.parseRFC2822('Wed, 15 Jan 2008 21:52:07 +0000')).toBeNull();
+      expect(kairos.parse('Wed, 15 Jan 2008 21:52:07 +0000').isValid()).toBe(false);
     });
   });
 

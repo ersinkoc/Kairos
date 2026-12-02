@@ -161,7 +161,8 @@ export default {
 
     // Register with main parse chain
     const originalParse = kairos.parse || ((input: any) => kairos(input));
-    kairos.parse = (input: any) => {
+    // Extra arguments (e.g. flexible's { european }) are passed on down the chain.
+    kairos.parse = (input: any, ...rest: any[]) => {
       // Try Unix timestamp first if it looks like one
       if (parser.isUnixTimestamp(input)) {
         const unixResult = parser.parse(input);
@@ -170,7 +171,7 @@ export default {
         }
       }
       // Fall back to original parser
-      return originalParse(input);
+      return originalParse(input, ...rest);
     };
   },
 } as KairosPlugin;

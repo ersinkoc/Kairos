@@ -24,7 +24,8 @@ describe('Timezone Plugin', () => {
       const tzInfo = TimezoneManager.getTimezoneInfo(date, 'America/New_York');
 
       expect(tzInfo.name).toBe('America/New_York');
-      expect(typeof tzInfo.offset).toBe('number');
+      expect(tzInfo.offset).toBe(-240);
+      expect(tzInfo.dst).toBe(true);
     });
 
     test('should detect DST correctly', () => {
@@ -71,7 +72,12 @@ describe('Timezone Plugin', () => {
       expect(TimezoneManager.parseOffset('-04:00')).toBe(-240); // -4 hours = -240 minutes
       expect(TimezoneManager.parseOffset('+00:00')).toBe(0);
       expect(TimezoneManager.parseOffset('+0530')).toBe(330); // +5:30 = +330 minutes
-      expect(TimezoneManager.parseOffset('invalid')).toBe(0);
+      expect(TimezoneManager.parseOffset('-09:30')).toBe(-570);
+      // Not an offset: NaN (like other invalid results), never a silent UTC
+      expect(TimezoneManager.parseOffset('invalid')).toBeNaN();
+      expect(TimezoneManager.parseOffset('')).toBeNaN();
+      expect(TimezoneManager.parseOffset('+05:75')).toBeNaN();
+      expect(TimezoneManager.parseOffset('+25:00')).toBeNaN();
     });
 
     test('should get available timezones', () => {
@@ -113,26 +119,35 @@ describe('Timezone Plugin', () => {
       const date = kairos('2024-06-15T12:00:00Z');
       const nyDate = date.tz('America/New_York');
 
-      expect(nyDate).toBeDefined();
-      expect(nyDate.format).toBeDefined();
+      // Wall-clock time in New York (EDT), whatever the machine's zone
+      expect(nyDate.format('YYYY-MM-DD HH:mm')).toBe('2024-06-15 08:00');
     });
 
     test('should convert to UTC', () => {
       const date = kairos('2024-06-15T12:00:00');
       const utcDate = date.utc();
 
-      expect(utcDate).toBeDefined();
-      expect(utcDate.format).toBeDefined();
+      expect(utcDate.isUTC()).toBe(true);
+      expect(utcDate.valueOf()).toBe(date.valueOf());
+      expect(utcDate.format('HH:mm')).toBe(new Date(date.valueOf()).toISOString().slice(11, 16));
     });
 
     test('should get and set UTC offset', () => {
       const date = kairos('2024-06-15T12:00:00Z');
       const offset = date.utcOffset();
 
-      expect(typeof offset).toBe('number');
+      expect(offset).toBe(-new Date('2024-06-15T12:00:00Z').getTimezoneOffset());
 
-      const offsetDate = date.utcOffset(-300); // UTC+5
-      expect(offsetDate).toBeDefined();
+      // -300 is UTC-5: the result shows the wall-clock time at that offset
+      expect(date.utcOffset(-300).format('HH:mm')).toBe('07:00');
+      expect(date.utcOffset(offset).valueOf()).toBe(date.valueOf());
+
+      // UTC-mode instances: the setter measures from the getter's 0, not the machine's offset
+      const utc = kairos.utc('2024-06-15T12:00:00Z');
+      expect(utc.utcOffset()).toBe(0);
+      expect(utc.utcOffset(0).valueOf()).toBe(utc.valueOf());
+      expect(utc.utcOffset(-300).format('HH:mm')).toBe('07:00');
+      expect(utc.utcOffset(345).format('HH:mm')).toBe('17:45');
     });
 
     test('should detect DST from instance', () => {
@@ -152,7 +167,8 @@ describe('Timezone Plugin', () => {
       const tzInfo = kairos.getTimezoneInfo('2024-06-15T12:00:00Z', 'America/New_York');
 
       expect(tzInfo.name).toBe('America/New_York');
-      expect(typeof tzInfo.offset).toBe('number');
+      expect(tzInfo.offset).toBe(-240);
+      expect(tzInfo.dst).toBe(true);
     });
 
     test('should convert between timezones statically', () => {
@@ -160,6 +176,14 @@ describe('Timezone Plugin', () => {
 
       expect(converted).toBeDefined();
       expect(converted.format).toBeDefined();
+
+      // The input's wall-clock time is read in the source zone
+      const fromWallClock = kairos.convertTimezone(
+        '2024-06-15T12:00:00',
+        'UTC',
+        'America/New_York'
+      );
+      expect(fromWallClock.format('YYYY-MM-DD HH:mm')).toBe('2024-06-15 08:00');
     });
 
     test('should get available timezones statically', () => {

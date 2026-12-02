@@ -67,30 +67,55 @@ const MONTH_NAMES = [
 // in the month (2024/02/30, Feb 30 2024 and 30 Feb 2024 all become March 1).
 const NATIVE_YEAR_FIRST = /^(\d{4})[/.-](\d{1,2})[/.-](\d{1,2})(?!\d)/;
 const NATIVE_MONTH_FIRST =
-  /^(?:[a-z]+\.?,?\s+)?([a-z]+)\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})(?!\d)/i;
-const NATIVE_DAY_FIRST = /^(?:[a-z]+\.?,?\s+)?(\d{1,2})\s+([a-z]+)\.?,?\s+(\d{4})(?!\d)/i;
+  /^(?:([a-z]+)\.?,?\s+)?([a-z]+)\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})(?!\d)/i;
+const NATIVE_DAY_FIRST = /^(?:([a-z]+)\.?,?\s+)?(\d{1,2})\s+([a-z]+)\.?,?\s+(\d{4})(?!\d)/i;
 
 function monthFromName(name: string): number {
   const lower = name.toLowerCase();
   return lower.length >= 3 ? MONTH_NAMES.findIndex((m) => m.startsWith(lower)) : -1;
 }
 
-/** True when a string for the native parser names a calendar day that does not exist. */
+const WEEKDAY_NAMES = [
+  'sunday',
+  'monday',
+  'tuesday',
+  'wednesday',
+  'thursday',
+  'friday',
+  'saturday',
+];
+
+function weekdayFromName(name: string | undefined): number {
+  const lower = name?.toLowerCase() ?? '';
+  return lower.length >= 3 ? WEEKDAY_NAMES.findIndex((d) => d.startsWith(lower)) : -1;
+}
+
+/**
+ * True when a string for the native parser names a calendar day that does not exist, or a
+ * weekday that contradicts its date (the native parser ignores both).
+ */
 function namesImpossibleDay(input: string): boolean {
   let year: number;
   let month: number;
   let day: number;
+  let weekday = -1;
   let match: RegExpExecArray | null;
   if ((match = NATIVE_YEAR_FIRST.exec(input))) {
     [year, month, day] = [Number(match[1]), Number(match[2]) - 1, Number(match[3])];
-  } else if ((match = NATIVE_MONTH_FIRST.exec(input)) && monthFromName(match[1]!) >= 0) {
-    [year, month, day] = [Number(match[3]), monthFromName(match[1]!), Number(match[2])];
-  } else if ((match = NATIVE_DAY_FIRST.exec(input)) && monthFromName(match[2]!) >= 0) {
-    [year, month, day] = [Number(match[3]), monthFromName(match[2]!), Number(match[1])];
+  } else if ((match = NATIVE_MONTH_FIRST.exec(input)) && monthFromName(match[2]!) >= 0) {
+    [year, month, day] = [Number(match[4]), monthFromName(match[2]!), Number(match[3])];
+    weekday = weekdayFromName(match[1]);
+  } else if ((match = NATIVE_DAY_FIRST.exec(input)) && monthFromName(match[3]!) >= 0) {
+    [year, month, day] = [Number(match[4]), monthFromName(match[3]!), Number(match[2])];
+    weekday = weekdayFromName(match[1]);
   } else {
     return false;
   }
-  return month < 0 || month > 11 || day < 1 || day > daysInMonth(year, month);
+  if (month < 0 || month > 11 || day < 1 || day > daysInMonth(year, month)) {
+    return true;
+  }
+  // The weekday belongs to the calendar date as written, so compute it without any zone.
+  return weekday >= 0 && weekday !== makeDate(true, year, month, day).getUTCDay();
 }
 
 // Cache of successfully parsed local-time strings (timestamps only, never shared Date objects).
@@ -610,9 +635,10 @@ export class KairosCore {
       case 'year':
       case 'quarter':
       case 'month': {
+        // Round half away from zero so that subtract(x) mirrors add(x).
+        const rounded = amount < 0 ? -Math.round(-amount) : Math.round(amount);
         const months =
-          Math.round(amount) *
-          (normalizedUnit === 'year' ? 12 : normalizedUnit === 'quarter' ? 3 : 1);
+          rounded * (normalizedUnit === 'year' ? 12 : normalizedUnit === 'quarter' ? 3 : 1);
         const parts = getParts(date, utc);
         setYearMonthClamped(date, utc, parts.year, parts.month + months);
         break;

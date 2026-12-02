@@ -7,6 +7,10 @@ function ymd(year: number, month: number, day: number, hour = 0, minute = 0, sec
   return makeValidDate(false, year, month, day, hour, minute, second) ?? new Date(NaN);
 }
 
+/** Numeric day-first date (any of / . - as separator, used consistently) with optional time. */
+const EUROPEAN_NUMERIC =
+  /^(\d{1,2})([/.-])(\d{1,2})\2(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/;
+
 /** Now shifted by calendar days (keeps the wall-clock time across DST changes). */
 function shiftDays(days: number): Date {
   const d = new Date();
@@ -383,7 +387,7 @@ export default {
   name: 'parse-flexible',
   version: '1.0.0',
   size: 3072,
-  install(kairos, _utils) {
+  install(kairos, utils) {
     // Add flexible parsing
     kairos.parseFlexible = (
       input: string,
@@ -418,6 +422,24 @@ export default {
         const flexibleResult = parser.parse(input, options);
         if (flexibleResult) {
           return kairos(flexibleResult);
+        }
+        // The fallback parser reads D/M/YYYY in US order, so a day-first string the
+        // flexible parser rejected (e.g. a year outside 1900-2100) is handled here.
+        const european = options?.european ? EUROPEAN_NUMERIC.exec(input.trim()) : null;
+        if (european) {
+          const [, day, , month, year, hour, minute, second] = european;
+          const date = ymd(
+            +year!,
+            +month! - 1,
+            +day!,
+            +(hour ?? 0),
+            +(minute ?? 0),
+            +(second ?? 0)
+          );
+          if (isNaN(date.getTime()) && kairos.strict()) {
+            utils.throwError(`Invalid date string: ${input}`, 'INVALID_DATE');
+          }
+          return kairos(date);
         }
       }
       // Fall back to original parser

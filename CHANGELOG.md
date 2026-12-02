@@ -21,6 +21,46 @@ All significant changes to Kairos are documented here.
   May 6 (US order), and `parseFlexible('05/06/2024', { european: true })` returned `null`.
   European mode now reads `DD/MM/YYYY` (with optional `HH:mm[:ss]`) like it already did
   for `DD.MM.YYYY` and `DD-MM-YYYY`.
+- **Parse options were dropped by later parse plugins**: the RFC 2822 and Unix plugins
+  replaced `kairos.parse` with a one-argument wrapper, so with `setupFull()` (or any setup
+  that installs them after the flexible parser) `kairos.parse('05/06/2024', { european: true })`
+  still gave May 6. Extra arguments are now passed down the chain.
+- **`{ european: true }` fell back to US order outside 1900-2100**: `kairos.parse('05/06/1850',
+  { european: true })` gave May 6 and `kairos.parse('12/31/2024', { european: true })` gave
+  December 31. Day-first numeric dates (`/`, `.` or `-`, optional time) are now always read
+  day-first in European mode; impossible ones are invalid (strict mode throws).
+- **RFC 2822: wrong weekday or offset minutes accepted**: `'Wed, 15 Jan 2008 ...'` (a
+  Tuesday) and offsets such as `+0575` were accepted. Both are now rejected, as RFC 5322
+  requires: `parseRFC2822()` returns `null`, `isValidRFC2822()` is `false`, and
+  `kairos.parse()` gives an invalid instance (strict mode throws) instead of handing the
+  string to the native parser.
+- **`subtract(1.5, 'month')` did not mirror `add(1.5, 'month')`**: fractional months,
+  quarters and years were rounded with `Math.round`, so `-1.5` became `-1` while `1.5`
+  became `2`. They now round half away from zero in both directions.
+- **`utcOffset(n)` on UTC-mode instances**: the setter measured from the machine's offset
+  while the getter returns 0, so `kairos.utc(x).utcOffset(0)` moved the date by the
+  machine's offset. It now measures from 0 for UTC-mode instances.
+- **`parseTimezoneOffset()` / `TimezoneManager.parseOffset()` returned 0 for invalid input**
+  (`'garbage'` silently meant UTC) and accepted `+05:75` or `+25:00`. They now return `NaN`.
+- **RFC 2822 zones**: offsets with more than 23 hours (`+2400`, `-9900`) are rejected;
+  single-letter military zones are read as `-0000` (UTC), as RFC 5322 section 4.3 requires,
+  instead of with the RFC 822 offsets whose signs were wrong; the letter `J`, which is not a
+  zone, gives `null` instead of an Invalid Date.
+- **Contradicting weekday accepted by `kairos(string)`**: the native-parser fallback ignored
+  the weekday, so `kairos('Wed, 15 Jan 2008 21:52:07 +0000')` (a Tuesday) or
+  `kairos('Fri Feb 29 2024')` (a Thursday) parsed silently. A weekday that does not match
+  the date as written now gives an invalid instance (strict mode throws).
+
+### Documentation
+
+- `tz()`: documented that the result is built in the machine's time zone, so a target
+  wall-clock time inside the machine's spring-forward DST gap is shown one gap later, and
+  how to get exact output with `Intl.DateTimeFormat` (README "Timezone", API.md `tz()`).
+
+### Internal
+
+- The business-day cache test counts computations instead of comparing two timings, which
+  made it flaky under load.
 
 ## [1.3.0] - 2026-12-02
 

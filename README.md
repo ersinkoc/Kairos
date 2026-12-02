@@ -248,6 +248,13 @@ local.utcOffset(); // Offset in minutes
 local.tz('Asia/Tokyo').format('HH:mm'); // Wall-clock time in Tokyo
 ```
 
+`tz()` returns a local-mode instance whose fields show the time in the target zone. It is
+built in the machine's time zone, so a target wall-clock time that falls in the machine's
+spring-forward DST gap is shown one gap later (e.g. Tokyo 02:30 shows as 03:30 on a machine in
+New York on the night US clocks change). For exact output in any zone, format the instant
+with `Intl.DateTimeFormat(locale, { timeZone: 'Asia/Tokyo', ... }).format(date.toDate())`;
+see [API.md](API.md#tztimezone).
+
 ### 🌍 Localization (10 Languages)
 
 ```javascript

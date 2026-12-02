@@ -273,12 +273,14 @@ export class TimezoneManager {
     return `${sign}${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
   }
 
-  // Parse timezone offset
+  // Parse timezone offset ('+05:45', '-0930'); NaN for anything that is not a valid offset
   static parseOffset(offsetStr: string): number {
-    const match = offsetStr.match(/^([+-])(\d{1,2}):?(\d{2})$/);
-    if (!match) return 0;
+    const match =
+      typeof offsetStr === 'string' ? offsetStr.match(/^([+-])(\d{1,2}):?(\d{2})$/) : null;
+    if (!match) return NaN;
 
     const [, sign, hours, minutes] = match;
+    if (parseInt(hours!, 10) > 23 || parseInt(minutes!, 10) > 59) return NaN;
     const offset = parseInt(hours!, 10) * 60 + parseInt(minutes!, 10);
     return sign === '-' ? -offset : offset;
   }
@@ -332,7 +334,8 @@ export default {
         if (offset === undefined) {
           return (this as any)._isUTC ? 0 : -this.toDate().getTimezoneOffset();
         }
-        const current = -this.toDate().getTimezoneOffset();
+        // Measured the same way as the getter (0 for UTC-mode instances).
+        const current = (this as any)._isUTC ? 0 : -this.toDate().getTimezoneOffset();
         const diff = offset - current;
         return this.add(diff, 'minutes');
       },

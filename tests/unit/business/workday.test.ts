@@ -1,4 +1,6 @@
+import { vi } from 'vitest';
 import kairos from '../../../src/core/plugin-system.js';
+import { BusinessDayCalculator } from '../../../src/plugins/business/workday.js';
 import { generators } from '../../setup.js';
 
 describe('Business Day Calculations', () => {
@@ -336,20 +338,25 @@ describe('Business Day Calculations', () => {
     });
 
     test('should cache business day calculations', () => {
-      const date = kairos('2024-01-08');
+      // Count the real computations instead of comparing two sub-millisecond timings.
+      const calculator = new BusinessDayCalculator();
+      const compute = vi.spyOn(calculator as any, 'calculateIsBusinessDay');
 
-      // First call
-      const start1 = performance.now();
-      const result1 = date.isBusinessDay();
-      const end1 = performance.now();
+      const result1 = calculator.isBusinessDay(new Date(2024, 0, 8, 9, 0));
+      // Same calendar day at another time: served from the cache
+      const result2 = calculator.isBusinessDay(new Date(2024, 0, 8, 17, 30));
 
-      // Second call (should be faster due to caching)
-      const start2 = performance.now();
-      const result2 = date.isBusinessDay();
-      const end2 = performance.now();
+      expect(result1).toBe(true);
+      expect(result2).toBe(result1);
+      expect(compute).toHaveBeenCalledTimes(1);
 
-      expect(result1).toBe(result2);
-      expect(end2 - start2).toBeLessThan(end1 - start1);
+      calculator.isBusinessDay(new Date(2024, 0, 9));
+      expect(compute).toHaveBeenCalledTimes(2);
+
+      // Changing the configuration invalidates the cache
+      calculator.updateConfig({ weekends: [1] });
+      expect(calculator.isBusinessDay(new Date(2024, 0, 8, 9, 0))).toBe(false);
+      expect(compute).toHaveBeenCalledTimes(3);
     });
   });
 

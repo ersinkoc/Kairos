@@ -399,6 +399,28 @@ Checks if in UTC mode.
 #### `utcOffset(offset?)`
 Gets/sets UTC offset in minutes.
 
+#### `tz(timezone)`
+Returns a local-mode instance whose wall-clock fields (`hour()`, `date()`, `format()`) show
+the time in `timezone` (an IANA name such as `'Asia/Tokyo'`, or an abbreviation such as
+`'EST'`); `'UTC'` returns a UTC-mode instance for the same instant. The result's timestamp
+is shifted by the difference between the two zones, so use it for display, not for
+arithmetic or comparison with other instances.
+
+**Limitation:** the result is a native `Date` in the machine's time zone. A wall-clock time
+in `timezone` that does not exist on the machine (it falls in the machine's spring-forward
+DST gap) is moved forward by the gap, like `new Date(y, m, d, h, mi)` does. For example, on a
+machine in `America/New_York`, `kairos('2024-03-09T17:30:00Z').tz('Asia/Tokyo')` (02:30 on
+March 10 in Tokyo) shows `03:30`. When the exact wall-clock time matters, format the instant
+with `Intl.DateTimeFormat`, which never goes through the machine's zone:
+
+```javascript
+new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Tokyo',
+  dateStyle: 'short',
+  timeStyle: 'short',
+}).format(kairos('2024-03-09T17:30:00Z').toDate()); // '10/03/2024, 02:30'
+```
+
 ## Format Tokens
 
 | Token | Output | Description |

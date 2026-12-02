@@ -41,31 +41,32 @@ export class RFC2822Parser {
     MDT: -6,
     PST: -8,
     PDT: -7,
-    // Military time zones
-    A: 1,
-    B: 2,
-    C: 3,
-    D: 4,
-    E: 5,
-    F: 6,
-    G: 7,
-    H: 8,
-    I: 9,
-    K: 10,
-    L: 11,
-    M: 12,
-    N: -1,
-    O: -2,
-    P: -3,
-    Q: -4,
-    R: -5,
-    S: -6,
-    T: -7,
-    U: -8,
-    V: -9,
-    W: -10,
-    X: -11,
-    Y: -12,
+    // Military zones: RFC 822 defined them with the wrong sign, so RFC 5322 4.3 says to
+    // read every one of them as -0000 (UTC, no zone information).
+    A: 0,
+    B: 0,
+    C: 0,
+    D: 0,
+    E: 0,
+    F: 0,
+    G: 0,
+    H: 0,
+    I: 0,
+    K: 0,
+    L: 0,
+    M: 0,
+    N: 0,
+    O: 0,
+    P: 0,
+    Q: 0,
+    R: 0,
+    S: 0,
+    T: 0,
+    U: 0,
+    V: 0,
+    W: 0,
+    X: 0,
+    Y: 0,
     Z: 0, // Zulu time (UTC)
   };
 
@@ -125,23 +126,23 @@ export class RFC2822Parser {
     // Handle timezone offset
     let totalOffsetMinutes = 0;
     if (timezone) {
-      totalOffsetMinutes = RFC2822Parser.TIMEZONE_OFFSETS[timezone]! * 60;
+      const zoneHours = RFC2822Parser.TIMEZONE_OFFSETS[timezone];
+      if (zoneHours === undefined) return null; // e.g. 'J', which is not a zone
+      totalOffsetMinutes = zoneHours * 60;
     } else if (offset) {
       const sign = offset[0] === '+' ? 1 : -1;
       const offsetHours = parseInt(offset.slice(1, 3), 10);
       const offsetMinutes = parseInt(offset.slice(3, 5), 10);
+      if (offsetHours > 23 || offsetMinutes > 59) return null;
       totalOffsetMinutes = sign * (offsetHours * 60 + offsetMinutes);
     }
-    date.setTime(date.getTime() - totalOffsetMinutes * 60000);
 
-    // Validate weekday if provided (silently ignore mismatches)
-    if (weekday) {
-      const expectedWeekday = RFC2822Parser.WEEKDAYS[weekday];
-      if (date.getDay() !== expectedWeekday) {
-        // Weekday mismatch - parser continues with the parsed date
-        // RFC2822 spec allows ignoring weekday if it doesn't match
-      }
+    // RFC 5322 3.3: the day-of-week must be the day implied by the date.
+    if (weekday && date.getUTCDay() !== RFC2822Parser.WEEKDAYS[weekday]) {
+      return null;
     }
+
+    date.setTime(date.getTime() - totalOffsetMinutes * 60000);
 
     return date;
   }
@@ -188,7 +189,7 @@ export default {
   name: 'parse-rfc2822',
   version: '1.0.0',
   size: 2048,
-  install(kairos) {
+  install(kairos, utils) {
     // Add parsing support
     kairos.parseRFC2822 = (input: string) => {
       const parsed = parser.parse(input);
@@ -243,7 +244,8 @@ export default {
 
     // Register with main parse chain
     const originalParse = kairos.parse || ((input: string) => kairos(input));
-    kairos.parse = (input: string) => {
+    // Extra arguments (e.g. flexible's { european }) are passed on down the chain.
+    kairos.parse = (input: string, ...rest: any[]) => {
       // Only try RFC2822 for strings that might match the pattern
       if (typeof input === 'string' && /^[A-Za-z]{3},?\s+\d{1,2}\s+[A-Za-z]{3}/.test(input)) {
         const rfc2822Result = parser.parse(input);
@@ -252,9 +254,17 @@ export default {
           instance._isRFC2822 = true;
           return instance;
         }
+        // An RFC 2822 date with a wrong weekday, offset or day is invalid; the fallback
+        // (native Date) parser would accept it.
+        if (RFC2822Parser.RFC2822_REGEX.test(input.trim())) {
+          if (kairos.strict()) {
+            utils.throwError(`Invalid date string: ${input}`, 'INVALID_DATE');
+          }
+          return kairos(new Date(NaN));
+        }
       }
       // Fall back to original parser
-      return originalParse(input);
+      return originalParse(input, ...rest);
     };
   },
 } as KairosPlugin;
