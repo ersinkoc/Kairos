@@ -4,6 +4,10 @@ All significant changes to Kairos are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- `kairos.use()` now type-checks with module namespace objects (`import * as plugin from '@oxog/kairos/plugins/...'`, or `require()` of the ESM build), which its JSDoc documents and the runtime already unwrapped; before, they failed to compile (TS2345). The accepted type is exported as `KairosPluginInput`.
+
 ### Documentation
 
 - README examples are now tested (`tests/readme/`): every code block runs against the source with the clock frozen at a fixed date, its output is checked in every zone of `npm run test:tz`, and a drift guard fails when the README changes without the test. All examples behaved as documented; no README change was needed.

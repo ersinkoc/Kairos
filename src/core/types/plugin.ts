@@ -1,6 +1,12 @@
 import type { KairosInstance, KairosStatic } from './base.js';
 
-export type { KairosInstance, KairosStatic, KairosInput, KairosConfig } from './base.js';
+export type {
+  KairosInstance,
+  KairosStatic,
+  KairosInput,
+  KairosConfig,
+  KairosPluginInput,
+} from './base.js';
 
 export interface KairosPlugin {
   name: string;

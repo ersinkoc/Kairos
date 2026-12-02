@@ -52,6 +52,7 @@ export type {
 
 export type {
   KairosPlugin,
+  KairosPluginInput,
   PluginContext,
   PluginUtils,
   ParsePlugin,

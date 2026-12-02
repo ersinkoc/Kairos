@@ -504,7 +504,7 @@ describe('plugins', () => {
 describe('plugin system', () => {
   test('use() accepts module namespace objects (CommonJS require of the ESM build)', () => {
     const namespace = { default: { name: 'ns-test-plugin', install: vi.fn() }, other: 1 };
-    kairos.use(namespace as any);
+    kairos.use(namespace);
     expect(namespace.default.install).toHaveBeenCalledTimes(1);
     expect(kairos.plugins.has('ns-test-plugin')).toBe(true);
   });

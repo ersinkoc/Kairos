@@ -118,6 +118,13 @@ export type KairosInput =
   | null
   | undefined;
 
+/**
+ * What `kairos.use()` accepts: a plugin, or a module namespace object whose
+ * `default` export is a plugin (`import * as p from '...'`, or `require()` of
+ * the ESM build).
+ */
+export type KairosPluginInput = KairosPlugin | { readonly default: KairosPlugin };
+
 export interface KairosPlugin {
   name: string;
   version?: string;
@@ -128,7 +135,7 @@ export interface KairosPlugin {
 
 export interface KairosStatic {
   (input?: KairosInput): KairosInstance;
-  use(plugin: KairosPlugin | KairosPlugin[]): KairosStatic;
+  use(plugin: KairosPluginInput | KairosPluginInput[]): KairosStatic;
   /**
    * Adds instance methods; `this` inside them is the Kairos instance. A method
    * another plugin already defines is replaced (last installed wins) with a

@@ -1,5 +1,6 @@
 import type {
   KairosPlugin,
+  KairosPluginInput,
   KairosStatic,
   KairosInstance,
   KairosInput,
@@ -949,7 +950,7 @@ export class PluginSystem {
    * objects whose `default` export is a plugin (what `require()` returns for
    * the ESM build), so `kairos.use(require('@oxog/kairos/plugins/...'))` works.
    */
-  static use(plugin: KairosPlugin | KairosPlugin[]): KairosStatic {
+  static use(plugin: KairosPluginInput | KairosPluginInput[]): KairosStatic {
     const plugins = Array.isArray(plugin) ? plugin : [plugin];
 
     for (const p of plugins) {
