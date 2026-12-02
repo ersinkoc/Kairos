@@ -1,6 +1,11 @@
 // Smoke test of the installed package (ESM): README quick start and cross-entry identity.
 import assert from 'node:assert/strict';
-import kairos, { KairosCore, VERSION, holidayEngine as engineFromMain, setupFull } from '@oxog/kairos';
+import kairos, {
+  KairosCore,
+  VERSION,
+  holidayEngine as engineFromMain,
+  setupFull,
+} from '@oxog/kairos';
 import holidayEngine from '@oxog/kairos/plugins/holiday/engine';
 import localeUS from '@oxog/kairos/plugins/locale/en-US';
 import localeFR from '@oxog/kairos/plugins/locale/fr-FR';

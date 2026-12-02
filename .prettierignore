@@ -7,3 +7,23 @@ node_modules/
 *.iife.js
 package-lock.json
 browser-test/
+# oxog-standard: source code only
+*.md
+*.mdx
+*.json
+*.jsonc
+*.yml
+*.yaml
+*.html
+*.css
+*.scss
+*.svg
+*.txt
+*.d.ts
+website/
+website-*/
+docs/
+examples/
+**/fixtures/
+test-fixtures/
+.temp_files/

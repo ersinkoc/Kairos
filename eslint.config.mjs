@@ -36,7 +36,10 @@ export default [
     rules: {
       'no-console': 'off',
       // 1.x policy: callback signatures in tests often document parameters they do not use
-      '@typescript-eslint/no-unused-vars': ['error', { args: 'none', caughtErrors: 'none', varsIgnorePattern: '^_' }],
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { args: 'none', caughtErrors: 'none', varsIgnorePattern: '^_' },
+      ],
     },
   },
   // Must be last: turns off rules that conflict with prettier

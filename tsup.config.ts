@@ -2,7 +2,9 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { defineConfig, type Options } from 'tsup';
 
-const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
+const { version } = JSON.parse(
+  readFileSync(new URL('./package.json', import.meta.url), 'utf8')
+) as {
   version: string;
 };
 
@@ -12,7 +14,9 @@ function pluginEntries(dir = 'src/plugins'): string[] {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) return pluginEntries(path);
     if (!path.endsWith('.ts') || path.endsWith('.d.ts')) return [];
-    return /^src\/plugins\/locale\/[^/]+\/holidays\.ts$/.test(path.replace(/\\/g, '/')) ? [] : [path];
+    return /^src\/plugins\/locale\/[^/]+\/holidays\.ts$/.test(path.replace(/\\/g, '/'))
+      ? []
+      : [path];
   });
 }
 
