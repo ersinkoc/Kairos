@@ -123,41 +123,47 @@ export default {
       toUnix(unit?: 'seconds' | 'milliseconds' | 'microseconds' | 'nanoseconds'): number {
         return parser.toUnix(this.toDate(), unit);
       },
-
-      fromNow(): string {
-        const now = Date.now();
-        const timestamp = this.toDate().getTime();
-        const diff = now - timestamp;
-        const seconds = Math.floor(Math.abs(diff) / 1000);
-
-        if (seconds < 60) {
-          return diff > 0 ? `${seconds} seconds ago` : `in ${seconds} seconds`;
-        }
-
-        const minutes = Math.floor(seconds / 60);
-        if (minutes < 60) {
-          return diff > 0 ? `${minutes} minutes ago` : `in ${minutes} minutes`;
-        }
-
-        const hours = Math.floor(minutes / 60);
-        if (hours < 24) {
-          return diff > 0 ? `${hours} hours ago` : `in ${hours} hours`;
-        }
-
-        const days = Math.floor(hours / 24);
-        if (days < 30) {
-          return diff > 0 ? `${days} days ago` : `in ${days} days`;
-        }
-
-        const months = Math.floor(days / 30);
-        if (months < 12) {
-          return diff > 0 ? `${months} months ago` : `in ${months} months`;
-        }
-
-        const years = Math.floor(months / 12);
-        return diff > 0 ? `${years} years ago` : `in ${years} years`;
-      },
     });
+
+    // Fallback only: the relativeTime plugin's fromNow ("a few seconds ago",
+    // withoutSuffix, locales) wins whatever the install order.
+    if (!kairos.plugins?.has('relativeTime')) {
+      kairos.extend({
+        fromNow(): string {
+          const now = Date.now();
+          const timestamp = this.toDate().getTime();
+          const diff = now - timestamp;
+          const seconds = Math.floor(Math.abs(diff) / 1000);
+
+          if (seconds < 60) {
+            return diff > 0 ? `${seconds} seconds ago` : `in ${seconds} seconds`;
+          }
+
+          const minutes = Math.floor(seconds / 60);
+          if (minutes < 60) {
+            return diff > 0 ? `${minutes} minutes ago` : `in ${minutes} minutes`;
+          }
+
+          const hours = Math.floor(minutes / 60);
+          if (hours < 24) {
+            return diff > 0 ? `${hours} hours ago` : `in ${hours} hours`;
+          }
+
+          const days = Math.floor(hours / 24);
+          if (days < 30) {
+            return diff > 0 ? `${days} days ago` : `in ${days} days`;
+          }
+
+          const months = Math.floor(days / 30);
+          if (months < 12) {
+            return diff > 0 ? `${months} months ago` : `in ${months} months`;
+          }
+
+          const years = Math.floor(months / 12);
+          return diff > 0 ? `${years} years ago` : `in ${years} years`;
+        },
+      });
+    }
 
     // Register with main parse chain
     const originalParse = kairos.parse || ((input: any) => kairos(input));

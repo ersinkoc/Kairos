@@ -244,38 +244,33 @@ const relativeTimePlugin: KairosPlugin = {
   name: 'relativeTime',
 
   install(kairos: KairosStatic) {
+    // References may be any kairos input (instance, Date, string, timestamp), as for calendar().
+    const toTimestamp = (other: any): number =>
+      other !== null && typeof other === 'object' && typeof other.isValid === 'function'
+        ? (other as KairosInstance).valueOf()
+        : kairos(other).valueOf();
+    // An invalid date on either side formats as 'Invalid Date' (like format() and calendar()).
+    const relative = (diff: number, withoutSuffix: boolean): string =>
+      Number.isFinite(diff)
+        ? new RelativeTimeCalculator().format(diff, withoutSuffix)
+        : 'Invalid Date';
+
     // Add instance methods
     kairos.extend({
       fromNow(withoutSuffix = false): string {
-        const now = Date.now();
-        const thisTime = this.valueOf();
-        const diff = thisTime - now;
-        const calculator = new RelativeTimeCalculator();
-        return calculator.format(diff, withoutSuffix);
+        return relative(this.valueOf() - Date.now(), withoutSuffix);
       },
 
-      from(other: KairosInstance, withoutSuffix = false): string {
-        const thisTime = this.valueOf();
-        const otherTime = other.valueOf();
-        const diff = thisTime - otherTime;
-        const calculator = new RelativeTimeCalculator();
-        return calculator.format(diff, withoutSuffix);
+      from(other: any, withoutSuffix = false): string {
+        return relative(this.valueOf() - toTimestamp(other), withoutSuffix);
       },
 
       toNow(withoutSuffix = false): string {
-        const now = Date.now();
-        const thisTime = this.valueOf();
-        const diff = now - thisTime;
-        const calculator = new RelativeTimeCalculator();
-        return calculator.format(diff, withoutSuffix);
+        return relative(Date.now() - this.valueOf(), withoutSuffix);
       },
 
-      to(other: KairosInstance, withoutSuffix = false): string {
-        const thisTime = this.valueOf();
-        const otherTime = other.valueOf();
-        const diff = otherTime - thisTime;
-        const calculator = new RelativeTimeCalculator();
-        return calculator.format(diff, withoutSuffix);
+      to(other: any, withoutSuffix = false): string {
+        return relative(toTimestamp(other) - this.valueOf(), withoutSuffix);
       },
 
       humanize(withSuffix = false): string {

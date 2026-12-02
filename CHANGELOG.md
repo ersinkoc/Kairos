@@ -4,6 +4,28 @@ All significant changes to Kairos are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Durations did not parse their own ISO strings**: `kairos.duration(d.toISOString())` of a
+  negative duration (`'-P1D'`) was 0 ms, fractional ISO components (`'PT1.5H'`, `'P0.5D'`)
+  were 0 ms, and unrecognised text became 0 ms or its numeric prefix in milliseconds
+  (`'2h30m'` was 2 ms). A leading sign and fractions on any component are now read, and
+  unrecognised strings throw (as `NaN` numbers already did). Plain numeric strings are still
+  milliseconds.
+- **`Duration#toISOString()` mixed up month and year lengths**: `duration('P1M').toISOString()`
+  was `'P1MT10H33M36S'` and `duration('P1Y')` was `'P1Y30DT6H'`, so the string did not parse
+  back to the same duration. Each component now takes what is left after the larger ones
+  (`'P1M'`, `'P1Y'`), and every string round-trips.
+- **`fromNow()`/`toNow()` lost their wording with `setupFull()`**: the duration and Unix
+  timestamp plugins, installed after the relative-time plugin, replaced its `fromNow`/`toNow`,
+  so `fromNow()` gave `'1 seconds ago'`, ignored `withoutSuffix`, and `toNow()` gave
+  `'-2 hours'`. Those plugins now only add their fallbacks when the relative-time plugin is
+  not installed.
+- **`from()`/`to()` returned `'NaN years ago'`**: references given as strings or timestamps
+  (accepted by `calendar()`) and invalid dates on either side produced `'NaN years ago'`.
+  Any kairos input is now accepted, and an invalid date gives `'Invalid Date'`, like
+  `format()` and `calendar()`.
+
 ## [1.4.0] - 2026-12-02
 
 ### Fixed

@@ -123,31 +123,26 @@ export class Duration {
   }
 
   private parseStringToObject(input: string): DurationObject {
-    // Parse ISO 8601 duration format: P[n]Y[n]M[n]DT[n]H[n]M[n]S
-    // Note: Per ISO 8601, weeks cannot be combined with other date components
-
-    // Try week-only format first (P[n]W)
-    const weekOnlyMatch = input.match(/^P(\d+)W$/);
-    if (weekOnlyMatch) {
-      return {
-        weeks: parseInt(weekOnlyMatch[1]!, 10),
-      };
-    }
-
-    // Try standard format without weeks
+    // ISO 8601 duration: [+-]P[n]Y[n]M[n]W[n]DT[n]H[n]M[n]S. A leading sign (as
+    // emitted by toISOString for negative durations) applies to every component,
+    // and every component may carry a decimal fraction ("PT1.5H", "P0,5D").
     const isoMatch = input.match(
-      /^P(?:(\d+)Y)?(?:(\d+)M)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/
+      /^([+-])?P(?!$)(?:(\d+(?:[.,]\d+)?)Y)?(?:(\d+(?:[.,]\d+)?)M)?(?:(\d+(?:[.,]\d+)?)W)?(?:(\d+(?:[.,]\d+)?)D)?(?:T(?!$)(?:(\d+(?:[.,]\d+)?)H)?(?:(\d+(?:[.,]\d+)?)M)?(?:(\d+(?:[.,]\d+)?)S)?)?$/
     );
 
     if (isoMatch) {
-      const [, years, months, days, hours, minutes, seconds] = isoMatch;
+      const [, sign, years, months, weeks, days, hours, minutes, seconds] = isoMatch;
+      const factor = sign === '-' ? -1 : 1;
+      const value = (part: string | undefined): number =>
+        part ? factor * parseFloat(part.replace(',', '.')) : 0;
       return {
-        years: years ? parseInt(years, 10) : 0,
-        months: months ? parseInt(months, 10) : 0,
-        days: days ? parseInt(days, 10) : 0,
-        hours: hours ? parseInt(hours, 10) : 0,
-        minutes: minutes ? parseInt(minutes, 10) : 0,
-        seconds: seconds ? parseFloat(seconds) : 0,
+        years: value(years),
+        months: value(months),
+        weeks: value(weeks),
+        days: value(days),
+        hours: value(hours),
+        minutes: value(minutes),
+        seconds: value(seconds),
       };
     }
 
@@ -164,9 +159,16 @@ export class Duration {
       return obj;
     }
 
-    // If no match, assume milliseconds
-    const parsed = parseFloat(input);
-    return { milliseconds: isNaN(parsed) ? 0 : parsed };
+    // A plain number is a count of milliseconds.
+    if (/^\s*[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?\s*$/i.test(input)) {
+      return { milliseconds: parseFloat(input) };
+    }
+
+    // Anything else used to become 0 ms (or its numeric prefix in ms, e.g. "2h30m" = 2 ms).
+    throw new Error(
+      `Invalid duration string: "${input}". Expected an ISO 8601 duration (e.g. "PT2H30M", ` +
+        '"-P1D"), a simple form such as "2 hours", or a number of milliseconds.'
+    );
   }
 
   private parseObject(obj: DurationObject): number {
@@ -363,18 +365,24 @@ export class Duration {
   }
 
   toISOString(): string {
-    const abs = Math.abs(this.ms);
     const sign = this.ms < 0 ? '-' : '';
 
-    const years = Math.floor(abs / (1000 * 60 * 60 * 24 * 365.25));
-    const months = Math.floor(
-      (abs % (1000 * 60 * 60 * 24 * 365.25)) / (1000 * 60 * 60 * 24 * 30.44)
-    );
-    const days = Math.floor((abs % (1000 * 60 * 60 * 24 * 30.44)) / (1000 * 60 * 60 * 24));
-    const hours = Math.floor((abs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-    const minutes = Math.floor((abs % (1000 * 60 * 60)) / (1000 * 60));
-    const seconds = Math.floor((abs % (1000 * 60)) / 1000);
-    const milliseconds = abs % 1000;
+    // Each component takes what is left after the larger ones, so the string
+    // parses back to the same length (years and months are the same averages
+    // the parser uses: 365.25 and 30.44 days).
+    let remaining = Math.abs(this.ms);
+    const take = (unitMs: number): number => {
+      const count = Math.floor(remaining / unitMs);
+      remaining -= count * unitMs;
+      return count;
+    };
+    const years = take(MS_PER_YEAR_AVG);
+    const months = take(MS_PER_MONTH_AVG);
+    const days = take(MS_PER_DAY);
+    const hours = take(MS_PER_HOUR);
+    const minutes = take(MS_PER_MINUTE);
+    const seconds = take(MS_PER_SECOND);
+    const milliseconds = remaining;
 
     let result = sign + 'P';
 
@@ -392,7 +400,7 @@ export class Duration {
       }
     }
 
-    return result === sign + 'P' ? sign + 'P0D' : result;
+    return result === sign + 'P' ? 'P0D' : result;
   }
 
   toJSON(): string {
@@ -497,17 +505,23 @@ export default {
         const dur = duration instanceof Duration ? duration : new Duration(duration);
         return this.subtract(dur.asMilliseconds(), 'milliseconds');
       },
-
-      // Human readable time ago
-      fromNow(): string {
-        return this.durationSince().humanize();
-      },
-
-      // Human readable time until
-      toNow(): string {
-        return this.durationUntil().humanize();
-      },
     });
+
+    // Plain humanized fallbacks; the relativeTime plugin's fromNow/toNow
+    // ("2 hours ago", withoutSuffix, locales) win whatever the install order.
+    if (!kairos.plugins?.has('relativeTime')) {
+      kairos.extend({
+        // Human readable time ago
+        fromNow(): string {
+          return this.durationSince().humanize();
+        },
+
+        // Human readable time until
+        toNow(): string {
+          return this.durationUntil().humanize();
+        },
+      });
+    }
 
     // Add static methods
     kairos.addStatic?.({
