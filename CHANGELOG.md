@@ -4,6 +4,8 @@ All significant changes to Kairos are documented here.
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-02
+
 ### Added
 
 - **`DateRange` options**: `new DateRange(start, end, unit, step, { utc: true })` steps through
