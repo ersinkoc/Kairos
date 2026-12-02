@@ -4,6 +4,8 @@ All significant changes to Kairos are documented here.
 
 ## [Unreleased]
 
+## [1.5.2] - 2026-12-02
+
 ### Fixed
 
 - `kairos.use()` now type-checks with module namespace objects (`import * as plugin from '@oxog/kairos/plugins/...'`, or `require()` of the ESM build), which its JSDoc documents and the runtime already unwrapped; before, they failed to compile (TS2345). The accepted type is exported as `KairosPluginInput`.
