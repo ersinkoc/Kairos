@@ -395,7 +395,9 @@ export class Duration {
       if (hours > 0) result += `${hours}H`;
       if (minutes > 0) result += `${minutes}M`;
       if (seconds > 0 || milliseconds > 0) {
-        const totalSeconds = seconds + milliseconds / 1000;
+        // One division of whole milliseconds prints the exact decimal ("3.579");
+        // seconds + ms / 1000 added binary noise ("3.5789999999999997").
+        const totalSeconds = (seconds * 1000 + milliseconds) / 1000;
         result += `${totalSeconds}S`;
       }
     }
@@ -509,8 +511,8 @@ export default {
 
     // Plain humanized fallbacks; the relativeTime plugin's fromNow/toNow
     // ("2 hours ago", withoutSuffix, locales) win whatever the install order.
-    if (!kairos.plugins?.has('relativeTime')) {
-      kairos.extend({
+    kairos.extend(
+      {
         // Human readable time ago
         fromNow(): string {
           return this.durationSince().humanize();
@@ -520,8 +522,9 @@ export default {
         toNow(): string {
           return this.durationUntil().humanize();
         },
-      });
-    }
+      },
+      { fallback: true }
+    );
 
     // Add static methods
     kairos.addStatic?.({

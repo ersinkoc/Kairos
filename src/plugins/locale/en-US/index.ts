@@ -1,6 +1,6 @@
 import type { KairosPlugin } from '../../../core/types/plugin.js';
 import { holidays, federalHolidays, stateHolidays, allHolidays } from './holidays.js';
-import { localeManager } from '../../../core/locale-manager.js';
+import { extendForLocale, localeManager } from '../../../core/locale-manager.js';
 
 const locale = {
   name: 'English (United States)',
@@ -71,7 +71,7 @@ export default {
     kairos.locales['en-US'] = locale;
 
     // Add US-specific holiday methods
-    kairos.extend({
+    extendForLocale(kairos, 'en-US', {
       getUSHolidays(state?: string): any[] {
         if (state && typeof state === 'string') {
           const stateLower = state.toLowerCase();

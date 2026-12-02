@@ -143,34 +143,39 @@ class RelativeTimeCalculator {
 
   format(diff: number, withoutSuffix = false): string {
     const abs = Math.abs(diff);
+    // Every unit is rounded from the exact difference. Rounding from the
+    // already-rounded smaller unit pushed values just under a half step up a
+    // unit (89.5 minutes read "2 hours", 2h29m30s "3 hours").
     const seconds = Math.round(abs / 1000);
-    const minutes = Math.round(seconds / 60);
-    const hours = Math.round(minutes / 60);
-    const days = Math.round(hours / 24);
-    const months = Math.round(days / 30.436875); // Average month length
-    const years = Math.round(days / 365.25); // Account for leap years
+    const minutes = Math.round(abs / 60000);
+    const hours = Math.round(abs / 3600000);
+    const days = Math.round(abs / 86400000);
+    const months = Math.round(abs / (86400000 * 30.436875)); // Average month length
+    const years = Math.round(abs / (86400000 * 365.25)); // Account for leap years
 
+    // Singular forms cover everything that rounds to one unit, so the plural
+    // forms always show at least 2.
     let result: string;
 
     if (seconds < 45) {
       result = this.locale.s;
-    } else if (seconds < 90) {
+    } else if (minutes < 2) {
       result = this.locale.m;
     } else if (minutes < 45) {
       result = this.locale.mm.replace('%d', minutes.toString());
-    } else if (minutes < 90) {
+    } else if (hours < 2) {
       result = this.locale.h;
     } else if (hours < 22) {
       result = this.locale.hh.replace('%d', hours.toString());
-    } else if (hours < 36) {
+    } else if (days < 2) {
       result = this.locale.d;
     } else if (days < 26) {
       result = this.locale.dd.replace('%d', days.toString());
-    } else if (days < 46) {
+    } else if (months < 2) {
       result = this.locale.M;
     } else if (days < 320) {
       result = this.locale.MM.replace('%d', months.toString());
-    } else if (days < 548) {
+    } else if (years < 2) {
       result = this.locale.y;
     } else {
       result = this.locale.yy.replace('%d', years.toString());

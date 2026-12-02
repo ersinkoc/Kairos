@@ -10,7 +10,7 @@ import {
   heiseiHolidays,
   olympics2020Holidays,
 } from './holidays.js';
-import { localeManager } from '../../../core/locale-manager.js';
+import { extendForLocale, localeManager } from '../../../core/locale-manager.js';
 
 const locale = {
   name: '日本語 (日本)',
@@ -74,7 +74,7 @@ export default {
     kairos.locales['ja-JP'] = locale;
 
     // Add Japanese-specific holiday methods
-    kairos.extend({
+    extendForLocale(kairos, 'ja-JP', {
       getJapaneseHolidays(
         type?:
           | 'public'

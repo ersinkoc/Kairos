@@ -2,6 +2,7 @@ import type { BusinessDayConfig, HolidayRule } from '../../core/types/holiday.js
 import type { KairosInstance } from '../../core/types/base.js';
 import type { KairosPlugin } from '../../core/types/plugin.js';
 import { defaultHolidayEngine } from '../holiday/engine.js';
+import { isWeekendMethod } from '../../core/utils/date-utils.js';
 
 /**
  * Calculator for business day operations with configurable weekends and holidays.
@@ -360,11 +361,6 @@ export default {
         return calculator.isBusinessDay(this.toDate());
       },
 
-      isWeekend(): boolean {
-        const dayOfWeek = this.day();
-        return dayOfWeek === 0 || dayOfWeek === 6;
-      },
-
       nextBusinessDay(config?: BusinessDayConfig): KairosInstance {
         const calculator = config ? new BusinessDayCalculator(config) : defaultCalculator;
 
@@ -441,6 +437,10 @@ export default {
         return this.isBusinessDay() && hour >= startHour && hour < endHour;
       },
     });
+
+    // Shared with the calendar plugin (same definition, Saturday and Sunday);
+    // a fallback, so installing both never reports a collision.
+    kairos.extend({ isWeekend: isWeekendMethod }, { fallback: true });
 
     // Add static methods
     kairos.addStatic?.({

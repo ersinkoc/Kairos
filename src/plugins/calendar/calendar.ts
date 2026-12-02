@@ -2,6 +2,7 @@ import type { KairosPlugin, KairosStatic, KairosInstance } from '../../core/type
 import {
   calendarDaysBetween,
   dayOfYear,
+  isWeekendMethod,
   isoWeek,
   isoWeekYear,
 } from '../../core/utils/date-utils.js';
@@ -270,11 +271,6 @@ const calendarPlugin: KairosPlugin = {
         return this.endOfWeek(1); // ISO weeks start on Monday
       },
 
-      isWeekend(): boolean {
-        const day = this.day();
-        return day === 0 || day === 6;
-      },
-
       isWeekday(): boolean {
         return !this.isWeekend();
       },
@@ -311,6 +307,10 @@ const calendarPlugin: KairosPlugin = {
         return lastWeek;
       },
     });
+
+    // Shared with the business-workday plugin (same definition, Saturday and
+    // Sunday); a fallback, so installing both never reports a collision.
+    kairos.extend({ isWeekend: isWeekendMethod }, { fallback: true });
 
     // Add static methods
     kairos.addStatic({

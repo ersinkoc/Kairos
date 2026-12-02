@@ -140,6 +140,15 @@ export function getWeekday(date: Date, utc: boolean): number {
 }
 
 /**
+ * The `isWeekend()` instance method (Saturday or Sunday in the instance's
+ * mode), shared by the calendar and business-workday plugins so both agree.
+ */
+export function isWeekendMethod(this: { day(): number }): boolean {
+  const day = this.day();
+  return day === 0 || day === 6;
+}
+
+/**
  * Moves `date` (in place) to the given calendar month, clamping the day of
  * month to the last day of the target month (Jan 31 + 1 month = Feb 28/29).
  * The wall-clock time is preserved.

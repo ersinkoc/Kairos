@@ -211,6 +211,12 @@ duration.humanize(); // "2 hours, 30 minutes"
 duration.toISOString(); // "PT2H30M"
 ```
 
+Months and years in durations are averages: a month is 30.44 days and a year 365.25 days
+(`kairos.duration('P1M').asDays()` is `30.44`), and `toISOString()` uses the same lengths, so
+`kairos.duration(d.toISOString())` equals `d`. `date.addDuration({ months: 1 })` therefore adds
+30.44 days of milliseconds (January 1 becomes January 31, 10:33); use
+`date.add(1, 'month')` for calendar months.
+
 ### Range
 
 ```javascript
@@ -223,6 +229,12 @@ range.overlaps(otherRange); // Check overlap
 range.duration(); // Duration in milliseconds
 ```
 
+A range made from a UTC instance (`kairos.utc(start).range(end)`, or
+`kairos.range(kairos.utc(start), end)`) steps through days, weeks and months in UTC and its
+`weekends()`, `businessDays()`, `weekday()`, `month()` and `year()` filters use UTC fields;
+other ranges use the machine's time zone. `new DateRange(start, end, unit, step, { utc: true })`
+sets the mode directly, and `range.isUTC()` reports it.
+
 ### Relative Time
 
 ```javascript
@@ -234,6 +246,12 @@ past.fromNow(); // "2 hours ago"
 past.from(reference); // Relative to reference
 past.calendar(); // "Today at 2:30 PM" / "Yesterday at ..." / "Last Monday at ..."
 ```
+
+Each unit is rounded from the exact difference (half up). The wording is "a few seconds"
+below 44.5 seconds, "a minute" below 90 seconds, "N minutes" below 44.5 minutes, "an hour"
+below 90 minutes, "N hours" below 21.5 hours, "a day" below 36 hours, "N days" below 25.5
+days, "a month" below about 45.7 days, "N months" below 319.5 days, "a year" below about 548
+days and "N years" after that.
 
 ### Timezone
 

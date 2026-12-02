@@ -129,8 +129,15 @@ export interface KairosPlugin {
 export interface KairosStatic {
   (input?: KairosInput): KairosInstance;
   use(plugin: KairosPlugin | KairosPlugin[]): KairosStatic;
-  /** Adds instance methods; `this` inside them is the Kairos instance. */
-  extend(methods: Record<string, (this: KairosInstance, ...args: any[]) => any>): void;
+  /**
+   * Adds instance methods; `this` inside them is the Kairos instance. A method
+   * another plugin already defines is replaced (last installed wins) with a
+   * development warning; `{ fallback: true }` adds methods only where none exist.
+   */
+  extend(
+    methods: Record<string, (this: KairosInstance, ...args: any[]) => any>,
+    options?: { fallback?: boolean }
+  ): void;
   /** Without an argument: the current locale code. With one: switches locale and returns kairos. */
   locale(): string;
   locale(name: string): KairosStatic;

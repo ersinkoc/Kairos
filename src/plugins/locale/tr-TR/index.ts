@@ -6,7 +6,7 @@ import {
   allHolidays,
   publicHolidays,
 } from './holidays.js';
-import { localeManager } from '../../../core/locale-manager.js';
+import { extendForLocale, localeManager } from '../../../core/locale-manager.js';
 
 const locale = {
   name: 'Türkçe (Türkiye)',
@@ -109,7 +109,7 @@ export default {
     kairos.locales['tr-TR'] = locale;
 
     // Add Turkish-specific holiday methods
-    kairos.extend({
+    extendForLocale(kairos, 'tr-TR', {
       getTurkishHolidays(type?: 'public' | 'religious' | 'historical' | 'all'): any[] {
         switch (type) {
           case 'public':

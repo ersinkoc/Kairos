@@ -4,6 +4,25 @@ All significant changes to Kairos are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **`DateRange` options**: `new DateRange(start, end, unit, step, { utc: true })` steps through
+  days, weeks, months and years in UTC and filters `weekends()`, `businessDays()`, `weekday()`,
+  `month()` and `year()` by UTC fields; `isUTC()` reports the mode. Ranges made from an instance
+  (`range()`, `until()`, `since()`, `datesInMonth()`, ...) and `kairos.range(start, end)` use
+  the mode of that instance.
+- **`kairos.extend(methods, { fallback: true })`**: adds default methods that never replace a
+  method core or another plugin already defines, and that a later plugin replaces silently.
+
+### Changed
+
+- **Plugin method collisions are reported**: when a plugin's `extend()` replaces an instance
+  method that another plugin (or `kairos.extend()`) defined, the plugin installed last still
+  wins, and a `console.warn` naming both is logged once per collision where `process.env`
+  exists and `NODE_ENV` is not `'production'` (so not in the browser bundles). The calendar and
+  business-workday plugins now share one `isWeekend()` (Saturday or Sunday, in the instance's
+  UTC or local mode).
+
 ### Fixed
 
 - **Durations did not parse their own ISO strings**: `kairos.duration(d.toISOString())` of a
@@ -25,6 +44,23 @@ All significant changes to Kairos are documented here.
   (accepted by `calendar()`) and invalid dates on either side produced `'NaN years ago'`.
   Any kairos input is now accepted, and an invalid date gives `'Invalid Date'`, like
   `format()` and `calendar()`.
+- **Relative time rounded twice near unit boundaries**: each unit was rounded from the
+  already-rounded smaller unit, so 89.5 minutes read `'2 hours ago'` (89 minutes: `'an hour
+  ago'`), 2 h 29 min 30 s `'3 hours ago'` and 2 days 11 h 45 min `'3 days ago'`. Every unit is
+  now rounded from the exact difference; `'a minute'`, `'an hour'`, `'a day'`, `'a month'` and
+  `'a year'` cover everything that rounds to one, so plurals always show at least 2.
+- **Ranges of UTC instances stepped and filtered in local time**:
+  `kairos.utc(...).range(...)` added local days (23- or 25-hour steps across a DST change) and
+  `weekends()` picked local weekdays, e.g. a UTC Friday that is already Saturday locally.
+  Ranges now keep the UTC mode of the instance they are made from.
+- **`Duration#toISOString()` printed floating-point noise**: 3579 ms was
+  `'PT3.5789999999999997S'`; it is now `'PT3.579S'`.
+- **Locale holiday methods answered for the locale installed last**: `getFederalHolidays()`,
+  `getStateHolidays()`, `getPublicHolidays()`, `getObservances()` and `isPublicHoliday()`,
+  defined by more than one locale plugin, used the last installed locale's rules whatever
+  locale was active (with `setupFull()`, `isPublicHoliday()` always used the Japanese list and
+  `getFederalHolidays()` the German one). They now use the active locale; when it does not
+  define the method, the locale installed last still answers.
 
 ## [1.4.0] - 2026-12-02
 

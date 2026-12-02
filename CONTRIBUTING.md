@@ -165,6 +165,13 @@ const myPlugin: KairosPlugin = {
 export default myPlugin;
 ```
 
+Each instance method name has one owner. If your plugin's `extend()` defines a method that
+another plugin already added, the plugin installed last wins and Kairos logs a
+`console.warn` naming both plugins (once per collision, only where `process.env`
+exists and `NODE_ENV` is not `'production'`). For default implementations that should give way to another plugin, use
+`kairos.extend(methods, { fallback: true })`: they are not installed over an existing method,
+and a later plugin replaces them without a warning.
+
 ### Plugin Guidelines
 
 1. Keep plugins focused on a single responsibility

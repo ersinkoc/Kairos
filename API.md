@@ -316,6 +316,11 @@ Creates duration.
 - `humanize()`
 - `toISOString()`
 
+Months and years are averages: 30.44 days and 365.25 days. `toISOString()` writes the largest
+components first with those lengths, so `kairos.duration(d.toISOString())` equals `d`.
+`addDuration(d)` / `subtractDuration(d)` add or subtract `d.asMilliseconds()`, so
+`addDuration({ months: 1 })` is 30.44 days, not a calendar month (use `add(1, 'month')`).
+
 ### Fiscal Plugin
 
 #### `fiscalYear(config?)`
@@ -358,8 +363,15 @@ Enable various parsing strategies:
 
 ### Range Plugin
 
-#### `kairos.range(start, end)`
-Creates date range.
+#### `kairos.range(start, end, unit?, step?)`
+Creates date range. When `start` is a UTC-mode instance the range is in UTC mode.
+
+#### `new DateRange(start, end, unit?, step?, options?)`
+`options.utc: true` steps through days, weeks, months, quarters and years in UTC and makes
+`weekends()`, `businessDays()`, `weekday()`, `month()` and `year()` use UTC fields. Ranges made
+from an instance (`range()`, `until()`, `since()`, `datesInMonth()`, `datesInWeek()`, ...) use
+that instance's mode; `chunk()`, `intersection()` and `union()` keep the range's mode.
+`isUTC()` reports it.
 
 #### Range Methods:
 - `contains(date)`

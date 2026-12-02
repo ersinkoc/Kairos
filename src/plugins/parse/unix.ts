@@ -127,8 +127,8 @@ export default {
 
     // Fallback only: the relativeTime plugin's fromNow ("a few seconds ago",
     // withoutSuffix, locales) wins whatever the install order.
-    if (!kairos.plugins?.has('relativeTime')) {
-      kairos.extend({
+    kairos.extend(
+      {
         fromNow(): string {
           const now = Date.now();
           const timestamp = this.toDate().getTime();
@@ -162,8 +162,9 @@ export default {
           const years = Math.floor(months / 12);
           return diff > 0 ? `${years} years ago` : `in ${years} years`;
         },
-      });
-    }
+      },
+      { fallback: true }
+    );
 
     // Register with main parse chain
     const originalParse = kairos.parse || ((input: any) => kairos(input));

@@ -188,3 +188,44 @@ export class LocaleManager {
 }
 
 export const localeManager = LocaleManager.getInstance();
+
+type LocaleMethod = (this: any, ...args: any[]) => any;
+const localeMethods = new Map<string, Map<string, LocaleMethod>>();
+const localeDispatchers = new Map<string, LocaleMethod>();
+
+/**
+ * Adds a locale plugin's instance methods. Several locales define the same
+ * names (getFederalHolidays, getPublicHolidays, isPublicHoliday, ...), so each
+ * name is installed once as a dispatcher that runs the active locale's
+ * implementation; when the active locale has none, the locale installed last
+ * answers (the previous behaviour for every locale).
+ * @internal
+ */
+export function extendForLocale(
+  kairos: { extend(methods: Record<string, LocaleMethod>): void },
+  code: string,
+  methods: Record<string, LocaleMethod>
+): void {
+  const installed: Record<string, LocaleMethod> = {};
+  for (const [name, method] of Object.entries(methods)) {
+    let impls = localeMethods.get(name);
+    if (!impls) {
+      impls = new Map<string, LocaleMethod>();
+      localeMethods.set(name, impls);
+    }
+    impls.delete(code); // re-registering moves the locale to the end (installed last)
+    impls.set(code, method);
+    let dispatcher = localeDispatchers.get(name);
+    if (!dispatcher) {
+      const byLocale = impls;
+      dispatcher = function (this: unknown, ...args: unknown[]): unknown {
+        const impl =
+          byLocale.get(localeManager.getCurrentLocale()) ?? [...byLocale.values()].pop()!;
+        return impl.apply(this, args);
+      };
+      localeDispatchers.set(name, dispatcher);
+    }
+    installed[name] = dispatcher;
+  }
+  kairos.extend(installed);
+}

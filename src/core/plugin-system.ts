@@ -898,6 +898,22 @@ export class KairosCore {
 /** Property names that must never be installed through `extend`/`addStatic`. */
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
+/** Options for `kairos.extend(methods, options)`. */
+export interface ExtendOptions {
+  /**
+   * Default implementations: they are not installed over a method that core or
+   * another plugin already defines, and a later plugin replaces them silently.
+   */
+  fallback?: boolean;
+}
+
+/** Warnings are for development: silent when NODE_ENV is 'production' (or no process exists). */
+function isDevelopment(): boolean {
+  const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process
+    ?.env;
+  return env !== undefined && env.NODE_ENV !== 'production';
+}
+
 /**
  * Plugin system for extending Kairos functionality.
  * Manages plugin installation, dependency resolution, and method extension.
@@ -907,6 +923,14 @@ export class PluginSystem {
   private static installedPlugins = new Set<string>();
   private static extensionMethods: ExtensionMethods = {};
   private static staticMethods: StaticMethods = {};
+  /** Name of the plugin whose install() is running (undefined for direct extend calls). */
+  private static installing: string | undefined;
+  /** Who defined each extension method, and whether it is only a fallback. */
+  private static methodOwners = new Map<
+    string,
+    { plugin: string | undefined; fallback: boolean }
+  >();
+  private static warnedCollisions = new Set<string>();
 
   /**
    * Installs one or more plugins. Accepts plugin objects or module namespace
@@ -976,19 +1000,52 @@ export class PluginSystem {
       throwError,
     };
 
-    plugin.install(kairos as KairosStatic, utils);
+    const previous = this.installing;
+    this.installing = plugin.name;
+    try {
+      plugin.install(kairos as KairosStatic, utils);
+    } finally {
+      this.installing = previous;
+    }
 
     // Only mark as installed once install() succeeded, so a failed install can be retried.
     this.plugins.set(plugin.name, plugin);
     this.installedPlugins.add(plugin.name);
   }
 
-  static extend(methods: ExtensionMethods): void {
+  /**
+   * Adds instance methods. When two plugins define the same method, the plugin
+   * installed last wins (as before) and, outside production, a warning naming
+   * both plugins is logged once. Methods added with `{ fallback: true }` never
+   * replace an existing method and are replaced without a warning.
+   */
+  static extend(methods: ExtensionMethods, options: ExtendOptions = {}): void {
+    const fallback = options.fallback === true;
     for (const [name, method] of Object.entries(methods)) {
       if (FORBIDDEN_KEYS.has(name)) continue;
+      const owner = this.methodOwners.get(name);
+      const existing = (KairosCore.prototype as any)[name] as unknown;
+      if (existing !== undefined && existing !== method) {
+        if (fallback && !owner?.fallback) continue;
+        if (owner && !owner.fallback && this.installing && owner.plugin !== this.installing) {
+          this.warnCollision(name, owner.plugin, this.installing);
+        }
+      }
       this.extensionMethods[name] = method;
       (KairosCore.prototype as any)[name] = method;
+      this.methodOwners.set(name, { plugin: this.installing, fallback });
     }
+  }
+
+  private static warnCollision(name: string, previous: string | undefined, next: string): void {
+    const key = `${name}\u0000${previous ?? ''}\u0000${next}`;
+    if (this.warnedCollisions.has(key) || !isDevelopment()) return;
+    this.warnedCollisions.add(key);
+    const by = previous === undefined ? 'kairos.extend()' : `plugin "${previous}"`;
+    console.warn(
+      `Kairos: plugin "${next}" replaces the instance method ${name}() defined by ${by}; ` +
+        'the plugin installed last wins.'
+    );
   }
 
   static addStatic(methods: StaticMethods): void {

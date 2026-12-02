@@ -4,16 +4,35 @@ import {
   MS_PER_HOUR,
   MS_PER_MINUTE,
   MS_PER_SECOND,
+  getParts,
+  getWeekday,
   setYearMonthClamped,
 } from '../../core/utils/date-utils.js';
+
+/** Options for a DateRange. */
+export interface DateRangeOptions {
+  /**
+   * Step through calendar units (day, week, month, ...) and filter by weekday,
+   * month and year in UTC instead of the machine's time zone. Ranges created
+   * from a UTC-mode instance (`kairos.utc(...).range(...)`) set this.
+   */
+  utc?: boolean;
+}
 
 export class DateRange {
   private start: Date;
   private end: Date;
   private unit: TimeUnit;
   private step: number;
+  private utc: boolean;
 
-  constructor(start: Date, end: Date, unit: TimeUnit = 'day', step: number = 1) {
+  constructor(
+    start: Date,
+    end: Date,
+    unit: TimeUnit = 'day',
+    step: number = 1,
+    options: DateRangeOptions = {}
+  ) {
     // Validate step parameter to prevent infinite loops
     if (step <= 0 || !Number.isFinite(step)) {
       throw new Error('Step must be a positive finite number');
@@ -22,6 +41,7 @@ export class DateRange {
     this.end = new Date(end);
     this.unit = unit;
     this.step = step;
+    this.utc = options.utc === true;
     // Fail fast on unknown units (previously they made iteration loop forever).
     this.addUnit(this.start, unit, 0);
   }
@@ -122,10 +142,15 @@ export class DateRange {
     return count;
   }
 
+  /** True when the range steps and filters in UTC (see DateRangeOptions.utc). */
+  isUTC(): boolean {
+    return this.utc;
+  }
+
   // Get business days only
   businessDays(): Date[] {
     return this.filter((date) => {
-      const day = date.getDay();
+      const day = getWeekday(date, this.utc);
       return day !== 0 && day !== 6; // Not Sunday or Saturday
     });
   }
@@ -133,24 +158,24 @@ export class DateRange {
   // Get weekends only
   weekends(): Date[] {
     return this.filter((date) => {
-      const day = date.getDay();
+      const day = getWeekday(date, this.utc);
       return day === 0 || day === 6; // Sunday or Saturday
     });
   }
 
   // Get specific weekdays
   weekday(weekday: number): Date[] {
-    return this.filter((date) => date.getDay() === weekday);
+    return this.filter((date) => getWeekday(date, this.utc) === weekday);
   }
 
   // Get dates in specific month
   month(month: number): Date[] {
-    return this.filter((date) => date.getMonth() === month - 1);
+    return this.filter((date) => getParts(date, this.utc).month === month - 1);
   }
 
   // Get dates in specific year
   year(year: number): Date[] {
-    return this.filter((date) => date.getFullYear() === year);
+    return this.filter((date) => getParts(date, this.utc).year === year);
   }
 
   // Split range into chunks
@@ -167,7 +192,9 @@ export class DateRange {
       const chunkDates = dates.slice(i, i + size);
       if (chunkDates.length > 0) {
         chunks.push(
-          new DateRange(chunkDates[0]!, chunkDates[chunkDates.length - 1]!, this.unit, this.step)
+          new DateRange(chunkDates[0]!, chunkDates[chunkDates.length - 1]!, this.unit, this.step, {
+            utc: this.utc,
+          })
         );
       }
     }
@@ -206,7 +233,7 @@ export class DateRange {
     const end = new Date(Math.min(this.end.getTime(), other.end.getTime()));
 
     if (start <= end) {
-      return new DateRange(start, end, this.unit, this.step);
+      return new DateRange(start, end, this.unit, this.step, { utc: this.utc });
     }
 
     return null;
@@ -217,7 +244,7 @@ export class DateRange {
     if (this.overlaps(other) || this.isAdjacent(other)) {
       const start = new Date(Math.min(this.start.getTime(), other.start.getTime()));
       const end = new Date(Math.max(this.end.getTime(), other.end.getTime()));
-      return new DateRange(start, end, this.unit, this.step);
+      return new DateRange(start, end, this.unit, this.step, { utc: this.utc });
     }
 
     return null;
@@ -281,22 +308,27 @@ export class DateRange {
 
   private addUnit(date: Date, unit: TimeUnit, amount: number): Date {
     const result = new Date(date);
+    const { year, month } = getParts(result, this.utc);
+    const addDays = (days: number): void => {
+      if (this.utc) result.setUTCDate(result.getUTCDate() + days);
+      else result.setDate(result.getDate() + days);
+    };
 
     switch (unit) {
       case 'year':
       case 'years':
       case 'y':
-        setYearMonthClamped(result, false, result.getFullYear() + amount, result.getMonth());
+        setYearMonthClamped(result, this.utc, year + amount, month);
         break;
       case 'quarter':
       case 'quarters':
       case 'Q':
-        setYearMonthClamped(result, false, result.getFullYear(), result.getMonth() + amount * 3);
+        setYearMonthClamped(result, this.utc, year, month + amount * 3);
         break;
       case 'month':
       case 'months':
       case 'M':
-        setYearMonthClamped(result, false, result.getFullYear(), result.getMonth() + amount);
+        setYearMonthClamped(result, this.utc, year, month + amount);
         break;
       case 'week':
       case 'weeks':
@@ -304,7 +336,7 @@ export class DateRange {
       case 'isoWeek':
       case 'isoWeeks':
       case 'W':
-        result.setDate(result.getDate() + amount * 7);
+        addDays(amount * 7);
         break;
       case 'day':
       case 'days':
@@ -312,7 +344,7 @@ export class DateRange {
       case 'date':
       case 'dates':
       case 'D':
-        result.setDate(result.getDate() + amount);
+        addDays(amount);
         break;
       // Sub-day units are exact elapsed time (no skipped/repeated hours at DST changes).
       case 'hour':
@@ -343,6 +375,11 @@ export class DateRange {
   }
 }
 
+// A range built from an instance steps and filters in that instance's mode (UTC or local).
+const zoneOf = (instance: KairosInstance): DateRangeOptions => ({
+  utc: (instance as unknown as { _isUTC?: boolean })._isUTC === true,
+});
+
 export default {
   name: 'range',
   version: '1.0.0',
@@ -351,49 +388,49 @@ export default {
     // Add range method to instances
     kairos.extend({
       range(end: KairosInstance, unit: TimeUnit = 'day', step: number = 1): DateRange {
-        return new DateRange(this.toDate(), end.toDate(), unit, step);
+        return new DateRange(this.toDate(), end.toDate(), unit, step, zoneOf(this));
       },
 
       // Get all dates until another date
       until(end: KairosInstance, unit: TimeUnit = 'day'): Date[] {
-        return new DateRange(this.toDate(), end.toDate(), unit).toArray();
+        return new DateRange(this.toDate(), end.toDate(), unit, 1, zoneOf(this)).toArray();
       },
 
       // Get all dates since another date
       since(start: KairosInstance, unit: TimeUnit = 'day'): Date[] {
-        return new DateRange(start.toDate(), this.toDate(), unit).toArray();
+        return new DateRange(start.toDate(), this.toDate(), unit, 1, zoneOf(this)).toArray();
       },
 
       // Get dates in current month
       datesInMonth(): Date[] {
         const start = this.clone().date(1);
         const end = this.clone().add(1, 'month').date(1).subtract(1, 'day');
-        return new DateRange(start.toDate(), end.toDate()).toArray();
+        return new DateRange(start.toDate(), end.toDate(), 'day', 1, zoneOf(this)).toArray();
       },
 
       // Get dates in current year
       datesInYear(): Date[] {
         const start = this.clone().month(1).date(1);
         const end = this.clone().add(1, 'year').month(1).date(1).subtract(1, 'day');
-        return new DateRange(start.toDate(), end.toDate()).toArray();
+        return new DateRange(start.toDate(), end.toDate(), 'day', 1, zoneOf(this)).toArray();
       },
 
       // Get business days in current month
       businessDaysInCurrentMonth(): Date[] {
         const start = this.clone().date(1);
         const end = this.clone().add(1, 'month').date(1).subtract(1, 'day');
-        return new DateRange(start.toDate(), end.toDate()).businessDays();
+        return new DateRange(start.toDate(), end.toDate(), 'day', 1, zoneOf(this)).businessDays();
       },
 
       // Create range for a duration from this date
       rangeFor(amount: number, unit: TimeUnit): DateRange {
         const end = this.add(amount, unit);
-        return new DateRange(this.toDate(), end.toDate());
+        return new DateRange(this.toDate(), end.toDate(), 'day', 1, zoneOf(this));
       },
 
       // Get business days until another date
       businessDaysUntil(end: KairosInstance): Date[] {
-        return new DateRange(this.toDate(), end.toDate()).businessDays();
+        return new DateRange(this.toDate(), end.toDate(), 'day', 1, zoneOf(this)).businessDays();
       },
 
       // Get dates in current week (Sunday to Saturday)
@@ -401,7 +438,13 @@ export default {
         const currentDay = this.day(); // 0 = Sunday, 6 = Saturday
         const startOfWeek = this.clone().subtract(currentDay, 'days');
         const endOfWeek = startOfWeek.clone().add(6, 'days');
-        return new DateRange(startOfWeek.toDate(), endOfWeek.toDate()).toArray();
+        return new DateRange(
+          startOfWeek.toDate(),
+          endOfWeek.toDate(),
+          'day',
+          1,
+          zoneOf(this)
+        ).toArray();
       },
     });
 
@@ -410,7 +453,7 @@ export default {
       range(start: any, end: any, unit: TimeUnit = 'day', step: number = 1): DateRange {
         const startDate = kairos(start);
         const endDate = kairos(end);
-        return new DateRange(startDate.toDate(), endDate.toDate(), unit, step);
+        return new DateRange(startDate.toDate(), endDate.toDate(), unit, step, zoneOf(startDate));
       },
 
       // Create date range for specific period
@@ -440,8 +483,13 @@ export default {
       },
 
       // Utility to create ranges
-      createRange: (start: Date, end: Date, unit?: TimeUnit, step?: number) =>
-        new DateRange(start, end, unit, step),
+      createRange: (
+        start: Date,
+        end: Date,
+        unit?: TimeUnit,
+        step?: number,
+        options?: DateRangeOptions
+      ) => new DateRange(start, end, unit, step, options),
     });
   },
 } as KairosPlugin;

@@ -6,7 +6,7 @@ import {
   allHolidays,
   historicalHolidays,
 } from './holidays.js';
-import { localeManager } from '../../../core/locale-manager.js';
+import { extendForLocale, localeManager } from '../../../core/locale-manager.js';
 
 const locale = {
   name: 'Deutsch (Deutschland)',
@@ -67,7 +67,7 @@ export default {
     kairos.locales['de-DE'] = locale;
 
     // Add German-specific holiday methods
-    kairos.extend({
+    extendForLocale(kairos, 'de-DE', {
       getGermanHolidays(state?: string): any[] {
         if (state && typeof state === 'string') {
           const stateLower = state.toLowerCase();
