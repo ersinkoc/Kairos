@@ -4,6 +4,8 @@ All significant changes to Kairos are documented here.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-02
+
 ### Changed
 
 - Built with tsup instead of tsc + rollup. `import` resolves to the same files as before
