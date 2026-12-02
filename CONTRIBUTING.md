@@ -167,8 +167,11 @@ export default myPlugin;
 
 Each instance method name has one owner. If your plugin's `extend()` defines a method that
 another plugin already added, the plugin installed last wins and Kairos logs a
-`console.warn` naming both plugins (once per collision, only where `process.env`
-exists and `NODE_ENV` is not `'production'`). For default implementations that should give way to another plugin, use
+`console.warn` naming both plugins (once per collision, unless `process.env.NODE_ENV` is
+`'production'`). App bundlers that replace `process.env.NODE_ENV` (webpack, Vite, esbuild,
+Rollup) show it in development builds; unbundled browser code without `process`, and the
+minified `dist/kairos.*.min.js` / `kairos.modern.js` bundles, stay silent, while the readable
+`kairos.umd.js` / `kairos.iife.js` / `kairos.esm.js` bundles are development builds. For default implementations that should give way to another plugin, use
 `kairos.extend(methods, { fallback: true })`: they are not installed over an existing method,
 and a later plugin replaces them without a warning.
 

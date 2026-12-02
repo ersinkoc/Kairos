@@ -907,11 +907,23 @@ export interface ExtendOptions {
   fallback?: boolean;
 }
 
-/** Warnings are for development: silent when NODE_ENV is 'production' (or no process exists). */
+/** Node's `process`, typed here because the library builds without Node types. */
+declare const process: { env: Record<string, string | undefined> };
+
+/**
+ * Warnings are for development: on unless NODE_ENV is 'production'.
+ *
+ * `process.env.NODE_ENV` is written out literally so bundlers (webpack
+ * DefinePlugin, Vite, esbuild `define`, Rollup replace) substitute it in browser
+ * builds. Without a substitution there is no `process` in a browser and the
+ * access throws: that stays silent, as before (e.g. the CDN bundles).
+ */
 function isDevelopment(): boolean {
-  const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process
-    ?.env;
-  return env !== undefined && env.NODE_ENV !== 'production';
+  try {
+    return process.env.NODE_ENV !== 'production';
+  } catch {
+    return false;
+  }
 }
 
 /**

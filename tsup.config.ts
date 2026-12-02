@@ -78,6 +78,10 @@ function browserBundle(
     banner: { js: wrap.header ? `${banner}\n${wrap.header}` : banner },
     ...(wrap.footer ? { footer: { js: wrap.footer } } : {}),
     ...(minify ? { minify: 'terser' as const, terserOptions } : {}),
+    // The browser bundles have no bundler after them: the readable ones are development
+    // builds (plugin collision warnings on), the minified ones production builds (silent).
+    // esbuild would otherwise define "development" for every browser-platform bundle.
+    define: { 'process.env.NODE_ENV': JSON.stringify(minify ? 'production' : 'development') },
     sourcemap: true,
     splitting: false,
     // esbuild's own tree shaking; tsup's rollup pass (treeshake: true) emits ESM for the

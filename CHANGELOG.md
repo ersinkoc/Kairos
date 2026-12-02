@@ -4,6 +4,22 @@ All significant changes to Kairos are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Plugin collision warnings never reached browser development builds.** `NODE_ENV` was read
+  through `globalThis.process`, which bundlers do not replace, so an app bundled for the browser
+  never saw the warning. It is now read as `process.env.NODE_ENV` (replaced by webpack, Vite,
+  esbuild and Rollup; unbundled code without `process` stays silent). The readable browser
+  bundles (`kairos.umd.js`, `kairos.iife.js`, `kairos.esm.js`) are development builds and warn;
+  the minified ones and `kairos.modern.js` are production builds and stay silent.
+
+### Added
+
+- **Package check: a fresh `setupFull()` prints nothing.** `npm run test:package` now runs
+  `setupFull()` in fresh ESM and CommonJS processes (and after subpath locale imports) and fails
+  on any output, so plugin method collisions such as the 1.5.0 locale holiday methods are caught
+  before release.
+
 ## [1.5.0] - 2026-12-02
 
 ### Added

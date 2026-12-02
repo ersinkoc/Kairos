@@ -18,3 +18,23 @@ for (const file of ['dist/kairos.umd.min.js', 'dist/kairos.iife.min.js']) {
   assert.equal(kairos('2024-12-25').isHoliday(), true);
 }
 console.log('Browser bundle smoke test ok');
+
+// Plugin collision warnings: the readable bundles are development builds, the
+// minified ones production builds (tsup.config.ts defines process.env.NODE_ENV).
+for (const [file, expected] of [
+  ['dist/kairos.umd.js', 1],
+  ['dist/kairos.umd.min.js', 0],
+]) {
+  let warnings = 0;
+  const context = { console: { ...console, warn: () => warnings++ } };
+  context.window = context;
+  context.globalThis = context;
+  vm.createContext(context);
+  vm.runInContext(readFileSync(join(root, file), 'utf8'), context);
+  const plugin = (name) => ({ name, install: (k) => k.extend({ smokeCollision: () => name }) });
+  context.kairos.use(plugin('smoke-a'));
+  context.kairos.use(plugin('smoke-b'));
+  assert.equal(context.kairos().smokeCollision(), 'smoke-b');
+  assert.equal(warnings, expected, `${file}: ${warnings} collision warnings`);
+}
+console.log('Browser bundle collision warnings ok');
