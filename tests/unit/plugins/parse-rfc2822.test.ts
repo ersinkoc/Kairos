@@ -55,10 +55,9 @@ describe('RFC 2822 Parser Plugin', () => {
       testCases.forEach(({ input, expectedHour }) => {
         const result = parser.parse(input);
         expect(result).not.toBeNull();
-        // The timezone handling converts local date to UTC, so check local hours
-        const actualHour = result!.getHours();
-        // Allow for some flexibility in timezone handling
-        expect([expectedHour - 1, expectedHour, expectedHour + 1]).toContain(actualHour);
+        // The offset in the string decides the instant; the host's time zone does not.
+        expect(result!.getUTCHours()).toBe(expectedHour);
+        expect(result!.getUTCMinutes()).toBe(52);
       });
     });
 
@@ -170,9 +169,7 @@ describe('RFC 2822 Parser Plugin', () => {
 
       expect(parsed).not.toBeNull();
       expect(parsed.format).toBeDefined();
-      expect(parsed.year()).toBe(2008);
-      expect(parsed.month()).toBe(1); // January
-      expect(parsed.date()).toBe(15);
+      expect(parsed.toISOString()).toBe('2008-01-15T21:52:07.000Z');
     });
 
     test('should fallback to other parsers for non-RFC2822', () => {

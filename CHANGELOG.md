@@ -4,6 +4,24 @@ All significant changes to Kairos are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **RFC 2822 parsing used the machine's time zone**: `kairos.parseRFC2822()`,
+  `parseRFC2822Loose()`, `isValidRFC2822()`-backed parsing and `kairos.parse()` read the
+  wall-clock time as local time and then applied the offset, so
+  `'Tue, 15 Jan 2008 21:52:07 +0000'` became `16:07Z` on a `+05:45` machine (any non-UTC
+  machine was off by its own offset). The time is now read in the zone the string states.
+- **Impossible days rolled over instead of being invalid**: strings handed to the native
+  `Date` parser, such as `'2024/02/30'`, `'2024-2-30'`, `'Feb 30, 2024'`, `'30 Feb 2024'`
+  or `'Sat, 30 Feb 2024 10:00:00 GMT'`, silently became March 1 (`'02/30/2024'` and
+  `'2024-02-30'` were already invalid). They now give an invalid instance (or throw in
+  strict mode).
+- **`{ european: true }` ignored for slash dates**: `kairos.parseFlexible('05/06/2024 10:30',
+  { european: true })` and `kairos.parse('05/06/2024', { european: true })` returned
+  May 6 (US order), and `parseFlexible('05/06/2024', { european: true })` returned `null`.
+  European mode now reads `DD/MM/YYYY` (with optional `HH:mm[:ss]`) like it already did
+  for `DD.MM.YYYY` and `DD-MM-YYYY`.
+
 ## [1.3.0] - 2026-12-02
 
 ### Changed

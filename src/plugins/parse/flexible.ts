@@ -47,6 +47,11 @@ export class FlexibleParser {
 
     // European format (DD/MM/YYYY or DD.MM.YYYY)
     {
+      regex: /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/,
+      parse: (m: RegExpMatchArray) => ymd(+m[3]!, +m[2]! - 1, +m[1]!),
+      european: true,
+    },
+    {
       regex: /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/,
       parse: (m: RegExpMatchArray) => ymd(+m[3]!, +m[2]! - 1, +m[1]!),
       european: true,
@@ -83,10 +88,24 @@ export class FlexibleParser {
     {
       regex: /^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})$/,
       parse: (m: RegExpMatchArray) => ymd(+m[3]!, +m[1]! - 1, +m[2]!, +m[4]!, +m[5]!),
+      us: true,
     },
     {
       regex: /^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2}):(\d{2})$/,
       parse: (m: RegExpMatchArray) => ymd(+m[3]!, +m[1]! - 1, +m[2]!, +m[4]!, +m[5]!, +m[6]!),
+      us: true,
+    },
+
+    // European date format DD/MM/YYYY with time
+    {
+      regex: /^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})$/,
+      parse: (m: RegExpMatchArray) => ymd(+m[3]!, +m[2]! - 1, +m[1]!, +m[4]!, +m[5]!),
+      european: true,
+    },
+    {
+      regex: /^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2}):(\d{2})$/,
+      parse: (m: RegExpMatchArray) => ymd(+m[3]!, +m[2]! - 1, +m[1]!, +m[4]!, +m[5]!, +m[6]!),
+      european: true,
     },
 
     // European date format DD.MM.YYYY with time

@@ -99,36 +99,40 @@ export class RFC2822Parser {
     if (parsedMinute > 59) return null;
     if (parsedSecond > 59) return null;
 
+    // The wall-clock time is in the zone given by the string, never in the host's zone:
+    // build it as UTC, then subtract the stated offset.
     const date = new Date(
-      fullYear,
-      RFC2822Parser.MONTHS[month!]!,
-      parsedDay,
-      parsedHour,
-      parsedMinute,
-      parsedSecond,
-      0
+      Date.UTC(
+        fullYear,
+        RFC2822Parser.MONTHS[month!],
+        parsedDay,
+        parsedHour,
+        parsedMinute,
+        parsedSecond,
+        0
+      )
     );
 
     // Check if date was adjusted (e.g., day 32 became Feb 1)
     if (
-      date.getDate() !== parsedDay ||
-      date.getMonth() !== RFC2822Parser.MONTHS[month!] ||
-      date.getFullYear() !== fullYear
+      date.getUTCDate() !== parsedDay ||
+      date.getUTCMonth() !== RFC2822Parser.MONTHS[month!] ||
+      date.getUTCFullYear() !== fullYear
     ) {
       return null;
     }
 
     // Handle timezone offset
+    let totalOffsetMinutes = 0;
     if (timezone) {
-      const offsetMinutes = RFC2822Parser.TIMEZONE_OFFSETS[timezone]! * 60;
-      date.setMinutes(date.getMinutes() - offsetMinutes);
+      totalOffsetMinutes = RFC2822Parser.TIMEZONE_OFFSETS[timezone]! * 60;
     } else if (offset) {
       const sign = offset[0] === '+' ? 1 : -1;
       const offsetHours = parseInt(offset.slice(1, 3), 10);
       const offsetMinutes = parseInt(offset.slice(3, 5), 10);
-      const totalOffsetMinutes = sign * (offsetHours * 60 + offsetMinutes);
-      date.setMinutes(date.getMinutes() - totalOffsetMinutes);
+      totalOffsetMinutes = sign * (offsetHours * 60 + offsetMinutes);
     }
+    date.setTime(date.getTime() - totalOffsetMinutes * 60000);
 
     // Validate weekday if provided (silently ignore mismatches)
     if (weekday) {

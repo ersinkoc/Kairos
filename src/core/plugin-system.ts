@@ -48,6 +48,51 @@ const REGEX_CACHE = {
   usFormat: /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/,
 } as const;
 
+const MONTH_NAMES = [
+  'january',
+  'february',
+  'march',
+  'april',
+  'may',
+  'june',
+  'july',
+  'august',
+  'september',
+  'october',
+  'november',
+  'december',
+];
+
+// Shapes the native Date parser accepts but silently rolls over when the day does not exist
+// in the month (2024/02/30, Feb 30 2024 and 30 Feb 2024 all become March 1).
+const NATIVE_YEAR_FIRST = /^(\d{4})[/.-](\d{1,2})[/.-](\d{1,2})(?!\d)/;
+const NATIVE_MONTH_FIRST =
+  /^(?:[a-z]+\.?,?\s+)?([a-z]+)\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})(?!\d)/i;
+const NATIVE_DAY_FIRST = /^(?:[a-z]+\.?,?\s+)?(\d{1,2})\s+([a-z]+)\.?,?\s+(\d{4})(?!\d)/i;
+
+function monthFromName(name: string): number {
+  const lower = name.toLowerCase();
+  return lower.length >= 3 ? MONTH_NAMES.findIndex((m) => m.startsWith(lower)) : -1;
+}
+
+/** True when a string for the native parser names a calendar day that does not exist. */
+function namesImpossibleDay(input: string): boolean {
+  let year: number;
+  let month: number;
+  let day: number;
+  let match: RegExpExecArray | null;
+  if ((match = NATIVE_YEAR_FIRST.exec(input))) {
+    [year, month, day] = [Number(match[1]), Number(match[2]) - 1, Number(match[3])];
+  } else if ((match = NATIVE_MONTH_FIRST.exec(input)) && monthFromName(match[1]!) >= 0) {
+    [year, month, day] = [Number(match[3]), monthFromName(match[1]!), Number(match[2])];
+  } else if ((match = NATIVE_DAY_FIRST.exec(input)) && monthFromName(match[2]!) >= 0) {
+    [year, month, day] = [Number(match[3]), monthFromName(match[2]!), Number(match[1])];
+  } else {
+    return false;
+  }
+  return month < 0 || month > 11 || day < 1 || day > daysInMonth(year, month);
+}
+
 // Cache of successfully parsed local-time strings (timestamps only, never shared Date objects).
 const parseCache = new LRUCache<string, number>(5000);
 
@@ -341,7 +386,7 @@ export class KairosCore {
           result = makeValidDate(utc, Number(eu[3]), Number(eu[2]) - 1, Number(eu[1]));
         } else if (us) {
           result = makeValidDate(utc, Number(us[3]), Number(us[1]) - 1, Number(us[2]));
-        } else {
+        } else if (!namesImpossibleDay(input)) {
           const native = new Date(input);
           result = isNaN(native.getTime()) ? null : native;
         }
