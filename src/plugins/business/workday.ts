@@ -1,4 +1,4 @@
-import type { BusinessDayConfig } from '../../core/types/holiday.js';
+import type { BusinessDayConfig, HolidayRule } from '../../core/types/holiday.js';
 import type { KairosInstance } from '../../core/types/base.js';
 import type { KairosPlugin } from '../../core/types/plugin.js';
 import { defaultHolidayEngine } from '../holiday/engine.js';
@@ -25,6 +25,8 @@ import { defaultHolidayEngine } from '../holiday/engine.js';
 export class BusinessDayCalculator {
   private config: BusinessDayConfig;
   private cache = new Map<string, boolean>();
+  /** Holidays last applied by `setHolidays` (rules and their `active` flags). */
+  private holidaySnapshot: { rules: HolidayRule[]; active: unknown[] } | null = null;
 
   /**
    * Creates a new BusinessDayCalculator.
@@ -46,6 +48,25 @@ export class BusinessDayCalculator {
   updateConfig(config: Partial<BusinessDayConfig>): void {
     this.config = { ...this.config, ...config };
     this.cache.clear();
+    this.holidaySnapshot = null;
+  }
+
+  /**
+   * Like `updateConfig({ holidays })`, but keeps the cached results when the list holds the
+   * same rules (with the same `active` flags) as the last call, so callers may pass the
+   * current locale's holidays on every call.
+   */
+  setHolidays(holidays: HolidayRule[]): void {
+    const snapshot = this.holidaySnapshot;
+    if (
+      snapshot &&
+      snapshot.rules.length === holidays.length &&
+      snapshot.rules.every((rule, i) => rule === holidays[i] && snapshot.active[i] === rule.active)
+    ) {
+      return;
+    }
+    this.updateConfig({ holidays });
+    this.holidaySnapshot = { rules: [...holidays], active: holidays.map((rule) => rule.active) };
   }
 
   /**
@@ -333,7 +354,7 @@ export default {
         // Get holidays from current locale if available
         if (!config?.holidays && this.getHolidays) {
           const holidays = this.getHolidays();
-          calculator.updateConfig({ holidays });
+          calculator.setHolidays(holidays);
         }
 
         return calculator.isBusinessDay(this.toDate());
@@ -349,7 +370,7 @@ export default {
 
         if (!config?.holidays && this.getHolidays) {
           const holidays = this.getHolidays();
-          calculator.updateConfig({ holidays });
+          calculator.setHolidays(holidays);
         }
 
         const nextDate = calculator.nextBusinessDay(this.toDate());
@@ -361,7 +382,7 @@ export default {
 
         if (!config?.holidays && this.getHolidays) {
           const holidays = this.getHolidays();
-          calculator.updateConfig({ holidays });
+          calculator.setHolidays(holidays);
         }
 
         const prevDate = calculator.previousBusinessDay(this.toDate());
@@ -373,7 +394,7 @@ export default {
 
         if (!config?.holidays && this.getHolidays) {
           const holidays = this.getHolidays();
-          calculator.updateConfig({ holidays });
+          calculator.setHolidays(holidays);
         }
 
         const resultDate = calculator.addBusinessDays(this.toDate(), days);
@@ -385,7 +406,7 @@ export default {
 
         if (!config?.holidays && this.getHolidays) {
           const holidays = this.getHolidays();
-          calculator.updateConfig({ holidays });
+          calculator.setHolidays(holidays);
         }
 
         return calculator.businessDaysBetween(this.toDate(), other.toDate());
@@ -396,7 +417,7 @@ export default {
 
         if (!config?.holidays && this.getHolidays) {
           const holidays = this.getHolidays();
-          calculator.updateConfig({ holidays });
+          calculator.setHolidays(holidays);
         }
 
         return calculator.businessDaysInMonth(this.year(), this.month() - 1);
@@ -407,7 +428,7 @@ export default {
 
         if (!config?.holidays && this.getHolidays) {
           const holidays = this.getHolidays();
-          calculator.updateConfig({ holidays });
+          calculator.setHolidays(holidays);
         }
 
         const settlementDate = calculator.settlementDate(this.toDate(), days);

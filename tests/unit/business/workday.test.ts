@@ -358,6 +358,30 @@ describe('Business Day Calculations', () => {
       expect(calculator.isBusinessDay(new Date(2024, 0, 8, 9, 0))).toBe(false);
       expect(compute).toHaveBeenCalledTimes(3);
     });
+
+    test('instance methods reuse the cache while the locale holidays are unchanged', () => {
+      kairos.locale('en-US');
+      const shared = (kairos as any).businessDayCalculator;
+      shared.updateConfig({}); // start from an empty cache (earlier tests filled it)
+      const compute = vi.spyOn(shared, 'calculateIsBusinessDay');
+      try {
+        const july4 = kairos('2024-07-04'); // Thursday, US Independence Day
+        expect(july4.isBusinessDay()).toBe(false);
+        expect(july4.isBusinessDay()).toBe(false);
+        expect(kairos('2024-07-04T15:00').isBusinessDay()).toBe(false);
+        expect(compute).toHaveBeenCalledTimes(1);
+
+        // A different holiday list (another locale) invalidates the cache
+        kairos.locale('de-DE');
+        expect(july4.isBusinessDay()).toBe(true);
+        kairos.locale('en-US');
+        expect(july4.isBusinessDay()).toBe(false);
+        expect(compute).toHaveBeenCalledTimes(3);
+      } finally {
+        compute.mockRestore();
+        kairos.locale('en-US');
+      }
+    });
   });
 
   describe('Edge Cases', () => {

@@ -50,6 +50,13 @@ All significant changes to Kairos are documented here.
   the weekday, so `kairos('Wed, 15 Jan 2008 21:52:07 +0000')` (a Tuesday) or
   `kairos('Fri Feb 29 2024')` (a Thursday) parsed silently. A weekday that does not match
   the date as written now gives an invalid instance (strict mode throws).
+- **Business-day cache never hit through instances**: `isBusinessDay()`, `nextBusinessDay()`,
+  `previousBusinessDay()`, `addBusinessDays()`, `businessDaysBetween()`,
+  `businessDaysInMonth()`, `settlementDate()` and `isWorkingHour()` re-applied the locale's
+  holidays on every call, which cleared the shared calculator's cache, so every day was
+  recomputed every time. The cache is now kept while the holiday list (its rules and their
+  `active` flags) is unchanged; switching locale or toggling a rule still takes effect.
+  `BusinessDayCalculator#setHolidays()` was added for this.
 
 ### Documentation
 
