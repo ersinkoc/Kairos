@@ -4,6 +4,10 @@ All significant changes to Kairos are documented here.
 
 ## [Unreleased]
 
+### Documentation
+
+- README examples are now tested (`tests/readme/`): every code block runs against the source with the clock frozen at a fixed date, its output is checked in every zone of `npm run test:tz`, and a drift guard fails when the README changes without the test. All examples behaved as documented; no README change was needed.
+
 ## [1.5.1] - 2026-12-02
 
 ### Fixed
