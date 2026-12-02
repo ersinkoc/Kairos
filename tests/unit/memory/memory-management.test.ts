@@ -75,8 +75,9 @@ describe('Memory Management System', () => {
       console.log(`Memory growth: ${memoryGrowth / 1024 / 1024} MB`);
       console.log(`Memory after GC: ${memoryAfterGC / 1024 / 1024} MB`);
 
-      // More lenient memory expectation - GC behavior varies by environment
-      expect(memoryAfterGC).toBeLessThan(memoryGrowth * 2); // Allow more variance
+      // A collection can run at any point, so the two deltas cannot be compared
+      // (either can be negative). 1000 released clones must not keep megabytes alive.
+      expect(memoryAfterGC).toBeLessThan(16 * 1024 * 1024);
     });
   });
 
