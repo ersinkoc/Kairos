@@ -4,6 +4,8 @@ All significant changes to Kairos are documented here.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-02
+
 ### Fixed
 
 - **RFC 2822 parsing used the machine's time zone**: `kairos.parseRFC2822()`,
