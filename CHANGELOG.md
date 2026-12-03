@@ -4,6 +4,8 @@ All significant changes to Kairos are documented here.
 
 ## [Unreleased]
 
+## [1.5.3] - 2026-12-03
+
 ### Fixed
 
 - `fiscalYear()`, `fiscalQuarter()`, `fiscalWeek()` and the other fiscal methods read the local date on `kairos.utc()` instances, so near midnight they could report the neighbouring fiscal year or quarter. They now read the UTC date.
