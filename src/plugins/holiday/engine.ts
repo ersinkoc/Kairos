@@ -8,6 +8,7 @@ import type { KairosPlugin } from '../../core/types/plugin.js';
 import { createHolidayCache } from '../../core/utils/cache.js';
 import { validateHolidayRule } from '../../core/utils/validators.js';
 import { localeManager } from '../../core/locale-manager.js';
+import { makeDate, wallClockDate } from '../../core/utils/date-utils.js';
 import { FixedCalculator } from './calculators/fixed.js';
 import { NthWeekdayCalculator } from './calculators/nth-weekday.js';
 import { EasterCalculator } from './calculators/easter.js';
@@ -393,32 +394,43 @@ export default {
   version: '1.0.0',
   size: 2048,
   install(kairos, _utils) {
+    // UTC-mode instances are looked up by their UTC calendar day, and holiday dates
+    // come back as UTC midnight for them (local midnight otherwise).
+    const isUTC = (instance: unknown): boolean =>
+      (instance as { _isUTC?: boolean })._isUTC === true;
+    const dayOf = (instance: { toDate(): Date }): Date =>
+      wallClockDate(instance.toDate(), isUTC(instance));
+    const holidayAt = (instance: unknown, date: Date): any =>
+      isUTC(instance)
+        ? kairos.utc(makeDate(true, date.getFullYear(), date.getMonth(), date.getDate()))
+        : kairos(date);
+
     kairos.extend({
       isHoliday(holidays?: HolidayRule[]): boolean {
         const rules = holidays || localeManager.getHolidays();
-        return engine.isHoliday(this.toDate(), rules) !== null;
+        return engine.isHoliday(dayOf(this), rules) !== null;
       },
 
       getHolidayInfo(holidays?: HolidayRule[]): HolidayInfo | null {
         const rules = holidays || localeManager.getHolidays();
-        return engine.isHoliday(this.toDate(), rules);
+        return engine.isHoliday(dayOf(this), rules);
       },
 
       getHolidayName(holidays?: HolidayRule[]): string | null {
         const rules = holidays || localeManager.getHolidays();
-        return engine.isHoliday(this.toDate(), rules)?.name ?? null;
+        return engine.isHoliday(dayOf(this), rules)?.name ?? null;
       },
 
       nextHoliday(holidays?: HolidayRule[]): any {
         const rules = holidays || localeManager.getHolidays();
-        const next = engine.getNextHoliday(this.toDate(), rules);
-        return next ? kairos(next.date) : null;
+        const next = engine.getNextHoliday(dayOf(this), rules);
+        return next ? holidayAt(this, next.date) : null;
       },
 
       previousHoliday(holidays?: HolidayRule[]): any {
         const rules = holidays || localeManager.getHolidays();
-        const prev = engine.getPreviousHoliday(this.toDate(), rules);
-        return prev ? kairos(prev.date) : null;
+        const prev = engine.getPreviousHoliday(dayOf(this), rules);
+        return prev ? holidayAt(this, prev.date) : null;
       },
 
       // Generic getHolidays that uses the locale manager

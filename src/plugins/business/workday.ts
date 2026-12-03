@@ -2,7 +2,20 @@ import type { BusinessDayConfig, HolidayRule } from '../../core/types/holiday.js
 import type { KairosInstance } from '../../core/types/base.js';
 import type { KairosPlugin } from '../../core/types/plugin.js';
 import { defaultHolidayEngine } from '../holiday/engine.js';
-import { isWeekendMethod } from '../../core/utils/date-utils.js';
+import {
+  calendarDaysBetween,
+  isWeekendMethod,
+  wallClockDate,
+} from '../../core/utils/date-utils.js';
+
+function isUTC(instance: KairosInstance): boolean {
+  return (instance as unknown as { _isUTC?: boolean })._isUTC === true;
+}
+
+/** The instance's calendar day as a local date (UTC-mode instances read UTC fields). */
+function dayOf(instance: KairosInstance): Date {
+  return wallClockDate(instance.toDate(), isUTC(instance));
+}
 
 /**
  * Calculator for business day operations with configurable weekends and holidays.
@@ -347,6 +360,13 @@ export default {
   size: 2048,
   dependencies: ['holiday-engine'],
   install(kairos, _utils) {
+    // The instance on the calendar day `day` (from dayOf): local instances keep the
+    // calculator's result; UTC-mode ones move by whole days and stay in UTC.
+    const moveTo = (instance: KairosInstance, day: Date): KairosInstance =>
+      isUTC(instance)
+        ? instance.clone().add(calendarDaysBetween(dayOf(instance), day), 'days')
+        : kairos(day);
+
     // Add business day methods to Kairos instances
     kairos.extend({
       isBusinessDay(config?: BusinessDayConfig): boolean {
@@ -358,7 +378,7 @@ export default {
           calculator.setHolidays(holidays);
         }
 
-        return calculator.isBusinessDay(this.toDate());
+        return calculator.isBusinessDay(dayOf(this));
       },
 
       nextBusinessDay(config?: BusinessDayConfig): KairosInstance {
@@ -369,8 +389,8 @@ export default {
           calculator.setHolidays(holidays);
         }
 
-        const nextDate = calculator.nextBusinessDay(this.toDate());
-        return kairos(nextDate);
+        const nextDate = calculator.nextBusinessDay(dayOf(this));
+        return moveTo(this, nextDate);
       },
 
       previousBusinessDay(config?: BusinessDayConfig): KairosInstance {
@@ -381,8 +401,8 @@ export default {
           calculator.setHolidays(holidays);
         }
 
-        const prevDate = calculator.previousBusinessDay(this.toDate());
-        return kairos(prevDate);
+        const prevDate = calculator.previousBusinessDay(dayOf(this));
+        return moveTo(this, prevDate);
       },
 
       addBusinessDays(days: number, config?: BusinessDayConfig): KairosInstance {
@@ -393,8 +413,8 @@ export default {
           calculator.setHolidays(holidays);
         }
 
-        const resultDate = calculator.addBusinessDays(this.toDate(), days);
-        return kairos(resultDate);
+        const resultDate = calculator.addBusinessDays(dayOf(this), days);
+        return moveTo(this, resultDate);
       },
 
       businessDaysBetween(other: KairosInstance, config?: BusinessDayConfig): number {
@@ -405,7 +425,7 @@ export default {
           calculator.setHolidays(holidays);
         }
 
-        return calculator.businessDaysBetween(this.toDate(), other.toDate());
+        return calculator.businessDaysBetween(dayOf(this), dayOf(other));
       },
 
       businessDaysInMonth(config?: BusinessDayConfig): number {
@@ -427,8 +447,8 @@ export default {
           calculator.setHolidays(holidays);
         }
 
-        const settlementDate = calculator.settlementDate(this.toDate(), days);
-        return kairos(settlementDate);
+        const settlementDate = calculator.settlementDate(dayOf(this), days);
+        return moveTo(this, settlementDate);
       },
 
       // Check if it's a working hour (9 AM to 5 PM by default)

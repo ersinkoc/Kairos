@@ -1,4 +1,5 @@
 import type { KairosPlugin } from '../../core/types/plugin.js';
+import { makeDate } from '../../core/utils/date-utils.js';
 
 export interface TimezoneInfo {
   name: string;
@@ -128,8 +129,8 @@ export class TimezoneManager {
       throw new Error(`Invalid timezone second value from Intl.DateTimeFormat: ${tzSecondStr}`);
     }
 
-    // Create a UTC timestamp for the timezone's local time
-    const tzTime = Date.UTC(tzYear, tzMonth, tzDay, tzHour, tzMinute, tzSecond);
+    // Create a UTC timestamp for the timezone's local time (makeDate keeps years 0-99)
+    const tzTime = makeDate(true, tzYear, tzMonth, tzDay, tzHour, tzMinute, tzSecond).getTime();
 
     // The offset is the difference between the timezone's wall-clock time read as UTC and
     // the instant itself (milliseconds dropped, since the wall clock has second precision).
@@ -195,7 +196,7 @@ export class TimezoneManager {
     }
 
     // Create a new local date with these components
-    return new Date(year, month, day, hour, minute, second, date.getMilliseconds());
+    return makeDate(false, year, month, day, hour, minute, second, date.getMilliseconds());
   }
 
   // Convert date from one timezone to another

@@ -2,6 +2,8 @@ import type { KairosPlugin, KairosStatic, KairosInstance } from '../../core/type
 import {
   calendarDaysBetween,
   dayOfYear,
+  daysInMonth,
+  getParts,
   isWeekendMethod,
   isoWeek,
   isoWeekYear,
@@ -43,43 +45,14 @@ class CalendarCalculator {
    * Calculate week number (week starts on Sunday by default)
    */
   static getWeek(date: Date, startDay = 0): number {
-    const d = new Date(date.getTime());
-    d.setHours(0, 0, 0, 0);
-
-    // Get the first day of the year
-    const yearStart = new Date(d.getFullYear(), 0, 1);
-    yearStart.setHours(0, 0, 0, 0);
-
-    // Find the first week start day of the year
-    const yearStartDay = yearStart.getDay();
-    const daysToWeekStart = (startDay - yearStartDay + 7) % 7;
-    const firstWeekStart = new Date(yearStart);
-
-    if (daysToWeekStart > 0) {
-      firstWeekStart.setDate(yearStart.getDate() + daysToWeekStart - 7);
-    }
-
-    // Calculate the number of calendar days from the first week start (DST-safe)
-    const daysDiff = calendarDaysBetween(firstWeekStart, d);
-
-    // Calculate week number
-    const weekNumber = Math.floor(daysDiff / 7) + 1;
-
-    // If the week number is less than 1, it belongs to the previous year
-    if (weekNumber < 1) {
-      // Calculate week number for the previous year
-      const prevYearEnd = new Date(d.getFullYear() - 1, 11, 31);
-      return this.getWeek(prevYearEnd, startDay);
-    }
-
-    return weekNumber;
+    return weekNumber(date, startDay, false);
   }
 
   /**
    * Get the quarter (1-4)
    */
   static getQuarter(date: Date): number {
-    return Math.floor(date.getMonth() / 3) + 1;
+    return quarterOf(date, false);
   }
 
   /**
@@ -93,7 +66,7 @@ class CalendarCalculator {
    * Get number of days in month
    */
   static getDaysInMonth(date: Date): number {
-    return new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+    return daysInMonthOf(date, false);
   }
 
   /**
@@ -114,36 +87,75 @@ class CalendarCalculator {
    * Get week of month (1-5)
    */
   static getWeekOfMonth(date: Date, startDay = 0): number {
-    const firstDay = new Date(date.getFullYear(), date.getMonth(), 1);
-    const firstDayOfWeek = firstDay.getDay();
-    const offsetDays = (firstDayOfWeek - startDay + 7) % 7;
-    const dayOfMonth = date.getDate();
-
-    return Math.ceil((dayOfMonth + offsetDays) / 7);
+    return weekOfMonthOf(date, startDay, false);
   }
 
   /**
    * Get full calendar information
    */
   static getCalendarInfo(date: Date): CalendarInfo {
-    const year = date.getFullYear();
-
-    return {
-      year,
-      quarter: this.getQuarter(date),
-      month: date.getMonth() + 1,
-      week: this.getWeek(date),
-      weekYear: year,
-      isoWeek: this.getISOWeek(date),
-      isoWeekYear: this.getISOWeekYear(date),
-      dayOfYear: this.getDayOfYear(date),
-      dayOfWeek: date.getDay(),
-      daysInMonth: this.getDaysInMonth(date),
-      daysInYear: this.getDaysInYear(year),
-      isLeapYear: this.isLeapYear(year),
-      weekOfMonth: this.getWeekOfMonth(date),
-    };
+    return calendarInfoOf(date, false);
   }
+}
+
+// The helpers below read the date's UTC fields when `utc` is true, so instance
+// methods of UTC-mode instances (kairos.utc()) answer in UTC like the core does.
+
+function quarterOf(date: Date, utc: boolean): number {
+  return Math.floor(getParts(date, utc).month / 3) + 1;
+}
+
+function daysInMonthOf(date: Date, utc: boolean): number {
+  const { year, month } = getParts(date, utc);
+  return daysInMonth(year, month);
+}
+
+function weekdayOf(year: number, month: number, day: number): number {
+  const d = new Date(Date.UTC(2000, month, day));
+  d.setUTCFullYear(year, month, day);
+  return d.getUTCDay();
+}
+
+function weekNumber(date: Date, startDay: number, utc: boolean): number {
+  const { year, month, day } = getParts(date, utc);
+  // Week 1 starts on the last `startDay` on or before January 1.
+  const daysToWeekStart = (weekdayOf(year, 0, 1) - startDay + 7) % 7;
+  const target = new Date(Date.UTC(2000, month, day));
+  target.setUTCFullYear(year, month, day);
+  const jan1 = new Date(Date.UTC(2000, 0, 1));
+  jan1.setUTCFullYear(year, 0, 1);
+  const daysDiff = calendarDaysBetween(jan1, target, true) + daysToWeekStart;
+  return Math.floor(daysDiff / 7) + 1;
+}
+
+function weekOfMonthOf(date: Date, startDay: number, utc: boolean): number {
+  const { year, month, day } = getParts(date, utc);
+  const offsetDays = (weekdayOf(year, month, 1) - startDay + 7) % 7;
+  return Math.ceil((day + offsetDays) / 7);
+}
+
+function calendarInfoOf(date: Date, utc: boolean): CalendarInfo {
+  const { year, month } = getParts(date, utc);
+
+  return {
+    year,
+    quarter: quarterOf(date, utc),
+    month: month + 1,
+    week: weekNumber(date, 0, utc),
+    weekYear: year,
+    isoWeek: isoWeek(date, utc),
+    isoWeekYear: isoWeekYear(date, utc),
+    dayOfYear: dayOfYear(date, utc),
+    dayOfWeek: utc ? date.getUTCDay() : date.getDay(),
+    daysInMonth: daysInMonthOf(date, utc),
+    daysInYear: CalendarCalculator.getDaysInYear(year),
+    isLeapYear: CalendarCalculator.isLeapYear(year),
+    weekOfMonth: weekOfMonthOf(date, 0, utc),
+  };
+}
+
+function isUTC(instance: KairosInstance): boolean {
+  return (instance as unknown as { _isUTC?: boolean })._isUTC === true;
 }
 
 const calendarPlugin: KairosPlugin = {
@@ -153,7 +165,7 @@ const calendarPlugin: KairosPlugin = {
     // Add instance methods
     kairos.extend({
       quarter(value?: number): number | KairosInstance {
-        const current = CalendarCalculator.getQuarter(this.toDate());
+        const current = quarterOf(this.toDate(), isUTC(this));
 
         if (value === undefined) {
           return current;
@@ -169,7 +181,7 @@ const calendarPlugin: KairosPlugin = {
       },
 
       week(value?: number): number | KairosInstance {
-        const current = CalendarCalculator.getWeek(this.toDate());
+        const current = weekNumber(this.toDate(), 0, isUTC(this));
 
         if (value === undefined) {
           return current;
@@ -182,7 +194,7 @@ const calendarPlugin: KairosPlugin = {
       },
 
       isoWeek(value?: number): number | KairosInstance {
-        const current = CalendarCalculator.getISOWeek(this.toDate());
+        const current = isoWeek(this.toDate(), isUTC(this));
 
         if (value === undefined) {
           return current;
@@ -195,7 +207,7 @@ const calendarPlugin: KairosPlugin = {
       },
 
       isoWeekYear(): number {
-        return CalendarCalculator.getISOWeekYear(this.toDate());
+        return isoWeekYear(this.toDate(), isUTC(this));
       },
 
       weekYear(): number {
@@ -203,22 +215,20 @@ const calendarPlugin: KairosPlugin = {
       },
 
       dayOfYear(value?: number): number | KairosInstance {
-        const current = CalendarCalculator.getDayOfYear(this.toDate());
+        const current = dayOfYear(this.toDate(), isUTC(this));
 
         if (value === undefined) {
           return current;
         }
 
-        // Create date for the given day of year
-        const year = this.year();
-        const yearStart = new Date(year, 0, 1);
-        // Add (value - 1) days to January 1st
-        yearStart.setDate(yearStart.getDate() + value - 1);
-        return kairos(yearStart);
+        // Start of the given day of the year, in the instance's mode (local or UTC)
+        return this.clone()
+          .add(value - current, 'days')
+          .startOf('day');
       },
 
       daysInMonth(): number {
-        return CalendarCalculator.getDaysInMonth(this.toDate());
+        return daysInMonthOf(this.toDate(), isUTC(this));
       },
 
       daysInYear(): number {
@@ -230,23 +240,19 @@ const calendarPlugin: KairosPlugin = {
       },
 
       weekOfMonth(): number {
-        return CalendarCalculator.getWeekOfMonth(this.toDate());
+        return weekOfMonthOf(this.toDate(), 0, isUTC(this));
       },
 
       calendarInfo(): CalendarInfo {
-        return CalendarCalculator.getCalendarInfo(this.toDate());
+        return calendarInfoOf(this.toDate(), isUTC(this));
       },
 
       startOfQuarter(): KairosInstance {
-        const quarter = this.quarter() as number;
-        const month = (quarter - 1) * 3;
-        return kairos(new Date(this.year(), month, 1)).startOf('day');
+        return this.clone().startOf('quarter');
       },
 
       endOfQuarter(): KairosInstance {
-        const quarter = this.quarter() as number;
-        const month = quarter * 3;
-        return kairos(new Date(this.year(), month, 0)).endOf('day');
+        return this.clone().endOf('quarter');
       },
 
       startOfWeek(startDay = 0): KairosInstance {

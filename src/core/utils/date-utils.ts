@@ -198,6 +198,17 @@ function dayNumber(parts: { year: number; month: number; day: number }): number 
   return days + parts.day - 1;
 }
 
+/**
+ * A local-time date whose wall-clock fields equal those `date` has in the given
+ * mode (`date` itself in local mode). Lets helpers that work on local calendar
+ * dates (holidays, business days) answer for UTC-mode instances.
+ */
+export function wallClockDate(date: Date, utc: boolean): Date {
+  if (!utc) return date;
+  const p = getParts(date, true);
+  return makeDate(false, p.year, p.month, p.day, p.hour, p.minute, p.second, p.millisecond);
+}
+
 /** ISO-8601 week number (weeks start on Monday, week 1 contains January 4). */
 export function isoWeek(date: Date, utc: boolean = false): number {
   const { year, month, day } = getParts(date, utc);
