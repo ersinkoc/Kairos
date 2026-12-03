@@ -1,6 +1,14 @@
 import type { KairosInstance } from '../../core/types/base.js';
 import type { KairosPlugin } from '../../core/types/plugin.js';
-import { calendarDaysBetween } from '../../core/utils/date-utils.js';
+import { calendarDaysBetween, wallClockDate } from '../../core/utils/date-utils.js';
+
+/** The instance's wall-clock date: UTC fields for a `kairos.utc()` instance (README: UTC mode). */
+function fiscalDate(instance: KairosInstance): Date {
+  return wallClockDate(
+    instance.toDate(),
+    (instance as unknown as { _isUTC?: boolean })._isUTC === true
+  );
+}
 
 export interface FiscalYearConfig {
   start: number | string; // Month number (1-12) or month name
@@ -181,13 +189,13 @@ export default {
       fiscalYear(config?: FiscalYearConfig): number {
         const fiscalConfig = config || { start: 1 }; // Default to calendar year
         const calculator = new FiscalYearCalculator(fiscalConfig);
-        return calculator.getFiscalYear(this.toDate());
+        return calculator.getFiscalYear(fiscalDate(this));
       },
 
       fiscalYearStart(config?: FiscalYearConfig): KairosInstance {
         const fiscalConfig = config || { start: 1 };
         const calculator = new FiscalYearCalculator(fiscalConfig);
-        const fiscalYear = calculator.getFiscalYear(this.toDate());
+        const fiscalYear = calculator.getFiscalYear(fiscalDate(this));
         const start = calculator.getFiscalYearStart(fiscalYear);
         return kairos(start);
       },
@@ -195,7 +203,7 @@ export default {
       fiscalYearEnd(config?: FiscalYearConfig): KairosInstance {
         const fiscalConfig = config || { start: 1 };
         const calculator = new FiscalYearCalculator(fiscalConfig);
-        const fiscalYear = calculator.getFiscalYear(this.toDate());
+        const fiscalYear = calculator.getFiscalYear(fiscalDate(this));
         const end = calculator.getFiscalYearEnd(fiscalYear);
         return kairos(end);
       },
@@ -203,14 +211,14 @@ export default {
       fiscalQuarter(config?: FiscalYearConfig): number {
         const fiscalConfig = config || { start: 1 };
         const calculator = new FiscalYearCalculator(fiscalConfig);
-        return calculator.getFiscalQuarter(this.toDate());
+        return calculator.getFiscalQuarter(fiscalDate(this));
       },
 
       fiscalQuarterStart(config?: FiscalYearConfig): KairosInstance {
         const fiscalConfig = config || { start: 1 };
         const calculator = new FiscalYearCalculator(fiscalConfig);
-        const fiscalYear = calculator.getFiscalYear(this.toDate());
-        const quarter = calculator.getFiscalQuarter(this.toDate());
+        const fiscalYear = calculator.getFiscalYear(fiscalDate(this));
+        const quarter = calculator.getFiscalQuarter(fiscalDate(this));
         const start = calculator.getFiscalQuarterStart(fiscalYear, quarter);
         return kairos(start);
       },
@@ -218,8 +226,8 @@ export default {
       fiscalQuarterEnd(config?: FiscalYearConfig): KairosInstance {
         const fiscalConfig = config || { start: 1 };
         const calculator = new FiscalYearCalculator(fiscalConfig);
-        const fiscalYear = calculator.getFiscalYear(this.toDate());
-        const quarter = calculator.getFiscalQuarter(this.toDate());
+        const fiscalYear = calculator.getFiscalYear(fiscalDate(this));
+        const quarter = calculator.getFiscalQuarter(fiscalDate(this));
         const end = calculator.getFiscalQuarterEnd(fiscalYear, quarter);
         return kairos(end);
       },
@@ -227,14 +235,14 @@ export default {
       fiscalWeek(config?: FiscalYearConfig): number {
         const fiscalConfig = config || { start: 1 };
         const calculator = new FiscalYearCalculator(fiscalConfig);
-        return calculator.getFiscalWeek(this.toDate());
+        return calculator.getFiscalWeek(fiscalDate(this));
       },
 
       // Check if date is in specific fiscal period
       isFiscalYearStart(config?: FiscalYearConfig): boolean {
         const fiscalConfig = config || { start: 1 };
         const calculator = new FiscalYearCalculator(fiscalConfig);
-        const fiscalYear = calculator.getFiscalYear(this.toDate());
+        const fiscalYear = calculator.getFiscalYear(fiscalDate(this));
         const start = calculator.getFiscalYearStart(fiscalYear);
         return this.isSame(kairos(start));
       },
@@ -242,7 +250,7 @@ export default {
       isFiscalYearEnd(config?: FiscalYearConfig): boolean {
         const fiscalConfig = config || { start: 1 };
         const calculator = new FiscalYearCalculator(fiscalConfig);
-        const fiscalYear = calculator.getFiscalYear(this.toDate());
+        const fiscalYear = calculator.getFiscalYear(fiscalDate(this));
         const end = calculator.getFiscalYearEnd(fiscalYear);
         return this.isSame(kairos(end));
       },
@@ -250,8 +258,8 @@ export default {
       isFiscalQuarterStart(config?: FiscalYearConfig): boolean {
         const fiscalConfig = config || { start: 1 };
         const calculator = new FiscalYearCalculator(fiscalConfig);
-        const fiscalYear = calculator.getFiscalYear(this.toDate());
-        const quarter = calculator.getFiscalQuarter(this.toDate());
+        const fiscalYear = calculator.getFiscalYear(fiscalDate(this));
+        const quarter = calculator.getFiscalQuarter(fiscalDate(this));
         const start = calculator.getFiscalQuarterStart(fiscalYear, quarter);
         return this.isSame(kairos(start));
       },
@@ -259,8 +267,8 @@ export default {
       isFiscalQuarterEnd(config?: FiscalYearConfig): boolean {
         const fiscalConfig = config || { start: 1 };
         const calculator = new FiscalYearCalculator(fiscalConfig);
-        const fiscalYear = calculator.getFiscalYear(this.toDate());
-        const quarter = calculator.getFiscalQuarter(this.toDate());
+        const fiscalYear = calculator.getFiscalYear(fiscalDate(this));
+        const quarter = calculator.getFiscalQuarter(fiscalDate(this));
         const end = calculator.getFiscalQuarterEnd(fiscalYear, quarter);
         return this.isSame(kairos(end));
       },

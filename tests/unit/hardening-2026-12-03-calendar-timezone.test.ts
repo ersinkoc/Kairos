@@ -98,3 +98,15 @@ describe('holiday and business-day methods keep the UTC mode of their instance',
     expect(local.nextBusinessDay().isUTC()).toBe(false);
   });
 });
+
+describe('fiscal plugin keeps the UTC mode of its instance', () => {
+  test.each([
+    // Fiscal year starting in April: March 31 is the last day of FY2023, April 1 the first of FY2024
+    ['2024-03-31T20:00:00Z', { fiscalYear: 2023, fiscalQuarter: 4 }],
+    ['2024-04-01T03:00:00Z', { fiscalYear: 2024, fiscalQuarter: 1 }],
+  ])('%s', (iso, expected) => {
+    const u = kairos.utc(iso);
+    expect(u.fiscalYear({ start: 4 })).toBe(expected.fiscalYear);
+    expect(u.fiscalQuarter({ start: 4 })).toBe(expected.fiscalQuarter);
+  });
+});
