@@ -178,7 +178,11 @@ const FIXED_UNIT_MS: Partial<Record<NormalizedUnit, number>> = {
 };
 
 function normalizeUnit(unit: string): NormalizedUnit {
-  const normalized = typeof unit === 'string' ? UNIT_ALIASES[unit] : undefined;
+  // Own keys only: names such as `toString` or `constructor` must not resolve through Object.prototype.
+  const normalized =
+    typeof unit === 'string' && Object.prototype.hasOwnProperty.call(UNIT_ALIASES, unit)
+      ? UNIT_ALIASES[unit]
+      : undefined;
   if (!normalized) {
     throwError(`Unknown unit: ${String(unit)}`, 'INVALID_UNIT');
   }

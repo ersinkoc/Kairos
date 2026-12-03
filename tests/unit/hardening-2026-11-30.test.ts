@@ -73,6 +73,16 @@ describe('arithmetic', () => {
     expect(() => kairos('2024-01-01').startOf('fortnight' as any)).toThrow(/Unknown unit/);
   });
 
+  test('Object.prototype names are unknown units', () => {
+    for (const unit of ['toString', 'constructor', '__proto__']) {
+      expect(() => kairos('2024-01-01').add(1, unit as any)).toThrow(/Unknown unit/);
+      expect(() => kairos('2024-01-01').startOf(unit as any)).toThrow(/Unknown unit/);
+      expect(() => kairos('2024-01-01').diff(kairos('2024-01-02'), unit as any)).toThrow(
+        /Unknown unit/
+      );
+    }
+  });
+
   test('non-finite amounts give an invalid instance', () => {
     expect(kairos('2024-01-01').add(NaN, 'day').isValid()).toBe(false);
     expect(kairos('2024-01-01').add(Infinity, 'hour').isValid()).toBe(false);

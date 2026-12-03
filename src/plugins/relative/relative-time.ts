@@ -134,11 +134,16 @@ const locales: Record<string, RelativeTimeLocale> = {
   },
 };
 
+/** Own entries only, so names such as `toString` are not resolved through Object.prototype. */
+function findLocale(name: string): RelativeTimeLocale | undefined {
+  return Object.prototype.hasOwnProperty.call(locales, name) ? locales[name] : undefined;
+}
+
 class RelativeTimeCalculator {
   private locale: RelativeTimeLocale;
 
   constructor(locale = 'en') {
-    this.locale = locales[locale] || locales[locale.split('-')[0]!] || defaultLocale;
+    this.locale = findLocale(locale) || findLocale(locale.split('-')[0]!) || defaultLocale;
   }
 
   format(diff: number, withoutSuffix = false): string {
@@ -340,7 +345,7 @@ const relativeTimePlugin: KairosPlugin = {
         },
 
         getLocale(name: string): RelativeTimeLocale | undefined {
-          return locales[name];
+          return findLocale(name);
         },
 
         calculator(locale?: string): RelativeTimeCalculator {

@@ -180,6 +180,13 @@ describe('RelativeTime Plugin', () => {
       expect(result).toContain('in');
       expect(result).toContain('hour');
     });
+
+    it('does not resolve Object.prototype members as locales', () => {
+      for (const name of ['toString', 'constructor', 'valueOf-XX']) {
+        expect(kairos.relativeTime.calculator(name).format(3600000)).toBe('in an hour');
+      }
+      expect(kairos.relativeTime.getLocale('toString')).toBeUndefined();
+    });
   });
 
   describe('Edge cases', () => {

@@ -4,6 +4,11 @@ All significant changes to Kairos are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- Units named after `Object.prototype` members (`toString`, `constructor`, `__proto__`, ...) were looked up through the prototype chain and accepted: `add(1, 'toString')` gave an invalid instance, `startOf('toString')` returned the date unchanged and `diff(other, 'toString')` returned `NaN`. They now throw `Unknown unit` (`INVALID_UNIT`) like any other unknown unit.
+- Relative time: `kairos.relativeTime.calculator(name)` threw `TypeError: Cannot read properties of undefined (reading 'replace')` for locale names that match an `Object.prototype` member (`toString`, `constructor`, or `valueOf-XX` through its language part) instead of falling back to English, and `getLocale('toString')` returned a function instead of `undefined`. Only registered locales are looked up now.
+
 ## [1.5.2] - 2026-12-02
 
 ### Fixed
