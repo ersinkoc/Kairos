@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 import kairos from '../../../src/core/plugin-system.js';
 import { BusinessDayCalculator } from '../../../src/plugins/business/workday.js';
+import type { BusinessDayConfig } from '../../../src/index.js';
 import { generators } from '../../setup.js';
 
 describe('Business Day Calculations', () => {
@@ -437,6 +438,31 @@ describe('Business Day Calculations', () => {
           Math.abs(randomDate.valueOf() - subtracted.valueOf()) / (24 * 60 * 60 * 1000);
         expect(daysDiff).toBeLessThan(7); // Within a week due to potential holiday adjustments
       }
+    });
+  });
+
+  describe('Settings passed as undefined', () => {
+    const saturday = new Date(2024, 0, 6, 12);
+    // As passed by callers compiled without exactOptionalPropertyTypes (or from JS)
+    const unset = <T>(config: T): BusinessDayConfig => config as BusinessDayConfig;
+
+    test('weekends: undefined keeps the default Saturday/Sunday weekend', () => {
+      const calculator = new BusinessDayCalculator(unset({ weekends: undefined, holidays: [] }));
+      expect(calculator.isBusinessDay(saturday)).toBe(false);
+      expect(kairos(saturday).isBusinessDay(unset({ weekends: undefined, holidays: [] }))).toBe(
+        false
+      );
+    });
+
+    test('updateConfig() with undefined settings keeps the current values', () => {
+      const calculator = new BusinessDayCalculator({ weekends: [5] });
+      calculator.updateConfig(unset({ weekends: undefined }));
+      expect(calculator.isBusinessDay(new Date(2024, 0, 5, 12))).toBe(false); // Friday
+      expect(calculator.isBusinessDay(saturday)).toBe(true);
+    });
+
+    test('weekends: [] still means no weekend', () => {
+      expect(new BusinessDayCalculator({ weekends: [] }).isBusinessDay(saturday)).toBe(true);
     });
   });
 });

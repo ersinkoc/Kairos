@@ -4,6 +4,10 @@ All significant changes to Kairos are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- `BusinessDayCalculator` (and `isBusinessDay(config)` and the other business-day methods that take a config): a setting passed as `undefined` (forwarded unset, e.g. `{ weekends: options.weekends, holidays }`) replaced its default, so `weekends: undefined` made Saturdays and Sundays business days. `updateConfig()` with an `undefined` setting likewise erased the current value. `undefined` settings now keep the default (or current) value; `weekends: []` still means no weekend.
+
 ## [1.5.3] - 2026-12-03
 
 ### Fixed

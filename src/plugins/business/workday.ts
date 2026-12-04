@@ -18,6 +18,14 @@ function dayOf(instance: KairosInstance): Date {
 }
 
 /**
+ * `config` without its `undefined` values: a setting forwarded unset (e.g.
+ * `weekends: undefined`) keeps the default (or current) value instead of erasing it.
+ */
+function definedConfig(config: Partial<BusinessDayConfig>): Partial<BusinessDayConfig> {
+  return Object.fromEntries(Object.entries(config).filter(([, value]) => value !== undefined));
+}
+
+/**
  * Calculator for business day operations with configurable weekends and holidays.
  * Provides efficient caching for repeated calculations.
  *
@@ -55,12 +63,12 @@ export class BusinessDayCalculator {
       weekends: [0, 6], // Sunday, Saturday
       holidays: [],
       customRules: [],
-      ...config,
+      ...definedConfig(config),
     };
   }
 
   updateConfig(config: Partial<BusinessDayConfig>): void {
-    this.config = { ...this.config, ...config };
+    this.config = { ...this.config, ...definedConfig(config) };
     this.cache.clear();
     this.holidaySnapshot = null;
   }
