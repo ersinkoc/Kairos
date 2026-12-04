@@ -189,6 +189,16 @@ export class LocaleManager {
 
 export const localeManager = LocaleManager.getInstance();
 
+/**
+ * The entry a holiday table (state / region name -> rules) holds for `key`, or
+ * undefined. Only own entries count: a name such as 'constructor' or
+ * '__proto__' must not resolve to an Object.prototype member.
+ * @internal
+ */
+export function ownEntry<T>(table: Record<string, T>, key: string): T | undefined {
+  return Object.prototype.hasOwnProperty.call(table, key) ? table[key] : undefined;
+}
+
 type LocaleMethod = (this: any, ...args: any[]) => any;
 const localeMethods = new Map<string, Map<string, LocaleMethod>>();
 const localeDispatchers = new Map<string, LocaleMethod>();

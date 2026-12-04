@@ -6,7 +6,7 @@ import {
   allHolidays,
   historicalHolidays,
 } from './holidays.js';
-import { extendForLocale, localeManager } from '../../../core/locale-manager.js';
+import { extendForLocale, localeManager, ownEntry } from '../../../core/locale-manager.js';
 
 const locale = {
   name: 'Deutsch (Deutschland)',
@@ -71,7 +71,7 @@ export default {
       getGermanHolidays(state?: string): any[] {
         if (state && typeof state === 'string') {
           const stateLower = state.toLowerCase();
-          const stateHols = (stateHolidays as any)[stateLower];
+          const stateHols = ownEntry(stateHolidays as Record<string, any[]>, stateLower);
           if (stateHols) {
             return [...federalHolidays, ...stateHols];
           }
@@ -87,7 +87,7 @@ export default {
         if (!state || typeof state !== 'string') {
           return [];
         }
-        return (stateHolidays as any)[state.toLowerCase()] || [];
+        return ownEntry(stateHolidays as Record<string, any[]>, state.toLowerCase()) || [];
       },
 
       getAllHolidays(): any[] {
@@ -157,7 +157,7 @@ export default {
         if (!state || typeof state !== 'string') {
           return [];
         }
-        const stateHols = (stateHolidays as any)[state.toLowerCase()];
+        const stateHols = ownEntry(stateHolidays as Record<string, any[]>, state.toLowerCase());
         if (!stateHols) return [];
 
         const result = [];

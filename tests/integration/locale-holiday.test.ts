@@ -347,4 +347,27 @@ describe('Locale and Holiday Integration', () => {
       expect(end2 - start2).toBeLessThanOrEqual(Math.max(end1 - start1, 1));
     });
   });
+
+  describe('state, region and fiscal-country names', () => {
+    afterEach(() => {
+      kairos.locale('en-US');
+    });
+
+    test('names of Object.prototype members are unknown names, not table entries', () => {
+      const k = kairos as any;
+      for (const name of ['constructor', '__proto__']) {
+        k.locale('en-US');
+        expect(k().getStateHolidays(name)).toEqual([]);
+        expect(k().getUSHolidays(name)).toEqual(k().getUSHolidays());
+        k.locale('de-DE');
+        expect(k().getStateHolidays(name)).toEqual([]);
+        expect(k().getGermanHolidays(name)).toEqual(k().getGermanHolidays());
+        expect(k.getStateHolidaysForYear(name, 2024)).toEqual([]);
+      }
+      expect(k.getFiscalYearConfig('constructor')).toBeNull();
+      expect(k.getFiscalYearConfig('toString')).toBeNull();
+      expect(k.getFiscalYearConfig('US')).toEqual({ start: 10 });
+      expect(k().getStateHolidays('bavaria').length).toBeGreaterThan(0);
+    });
+  });
 });

@@ -1,6 +1,6 @@
 import type { KairosPlugin } from '../../../core/types/plugin.js';
 import { holidays, federalHolidays, stateHolidays, allHolidays } from './holidays.js';
-import { extendForLocale, localeManager } from '../../../core/locale-manager.js';
+import { extendForLocale, localeManager, ownEntry } from '../../../core/locale-manager.js';
 
 const locale = {
   name: 'English (United States)',
@@ -75,7 +75,7 @@ export default {
       getUSHolidays(state?: string): any[] {
         if (state && typeof state === 'string') {
           const stateLower = state.toLowerCase();
-          const stateHols = (stateHolidays as any)[stateLower];
+          const stateHols = ownEntry(stateHolidays as Record<string, any[]>, stateLower);
           if (stateHols) {
             return [...federalHolidays, ...stateHols];
           }
@@ -91,7 +91,7 @@ export default {
         if (!state || typeof state !== 'string') {
           return [];
         }
-        return (stateHolidays as any)[state.toLowerCase()] || [];
+        return ownEntry(stateHolidays as Record<string, any[]>, state.toLowerCase()) || [];
       },
 
       getAllUSHolidays(): any[] {

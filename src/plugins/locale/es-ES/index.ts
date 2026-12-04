@@ -1,6 +1,6 @@
 import type { KairosPlugin } from '../../../core/types/plugin.js';
 import { holidays, observances, regionalHolidays, allHolidays } from './holidays.js';
-import { localeManager } from '../../../core/locale-manager.js';
+import { localeManager, ownEntry } from '../../../core/locale-manager.js';
 
 const locale = {
   name: 'Español (España)',
@@ -93,7 +93,7 @@ export default {
       getSpanishHolidays(region?: string): any[] {
         if (region && typeof region === 'string') {
           const regionLower = region.toLowerCase().replace(/\s/g, '');
-          const regionHols = regionalHolidays[regionLower];
+          const regionHols = ownEntry(regionalHolidays, regionLower);
           if (regionHols) {
             return [...holidays, ...regionHols];
           }
@@ -109,7 +109,7 @@ export default {
         if (!region || typeof region !== 'string') {
           return [];
         }
-        return regionalHolidays[region.toLowerCase().replace(/\s/g, '')] || [];
+        return ownEntry(regionalHolidays, region.toLowerCase().replace(/\s/g, '')) || [];
       },
 
       getAllSpanishHolidays(): any[] {

@@ -1,6 +1,6 @@
 import type { KairosPlugin } from '../../../core/types/plugin.js';
 import { holidays, observances, regionalHolidays, allHolidays } from './holidays.js';
-import { localeManager } from '../../../core/locale-manager.js';
+import { localeManager, ownEntry } from '../../../core/locale-manager.js';
 
 const locale = {
   name: '中文 (简体，中国)',
@@ -104,7 +104,7 @@ export default {
       getChineseHolidays(region?: string): any[] {
         if (region && typeof region === 'string') {
           const regionLower = region.toLowerCase();
-          const regionHols = regionalHolidays[regionLower];
+          const regionHols = ownEntry(regionalHolidays, regionLower);
           if (regionHols) {
             return [...holidays, ...regionHols];
           }
@@ -120,7 +120,7 @@ export default {
         if (!region || typeof region !== 'string') {
           return [];
         }
-        return regionalHolidays[region.toLowerCase()] || [];
+        return ownEntry(regionalHolidays, region.toLowerCase()) || [];
       },
 
       getAllChineseHolidays(): any[] {

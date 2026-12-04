@@ -4,6 +4,10 @@ All significant changes to Kairos are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- State, region and fiscal-country lookups accepted names of `Object.prototype` members: `getStateHolidays('constructor')` (en-US, de-DE) and `getRegionalHolidays('constructor')` returned a function instead of `[]`, `getUSHolidays('constructor')`, `getGermanHolidays()`, `getFrenchHolidays()`, `getSpanishHolidays()`, `getItalianHolidays()`, `getBrazilianHolidays()`, `getRussianHolidays()`, `getChineseHolidays()` and `kairos.getStateHolidaysForYear()` threw `TypeError: ... is not iterable`, and `kairos.getFiscalYearConfig('constructor')` / `('toString')` returned a function instead of `null`. Such names are now unknown names like any other.
+
 ## [1.5.4] - 2026-12-04
 
 ### Fixed

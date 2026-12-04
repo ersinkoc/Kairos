@@ -280,7 +280,10 @@ export default {
 
       getFiscalYearConfig(country: string): FiscalYearConfig | null {
         const configs = FiscalYearCalculator.getCommonConfigs();
-        return configs[country] || null;
+        // Own entries only: 'constructor' or 'toString' is not a country
+        return Object.prototype.hasOwnProperty.call(configs, country)
+          ? (configs[country] ?? null)
+          : null;
       },
 
       getAvailableFiscalConfigs(): string[] {
