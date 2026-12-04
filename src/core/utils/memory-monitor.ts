@@ -46,6 +46,33 @@ class EventEmitter {
     listeners.forEach((listener) => listener(...args));
     return true;
   }
+
+  /**
+   * Emit from a background path (the monitoring timer), where no caller can
+   * catch a listener error: each error, or a listener's rejected promise, is
+   * reported with console.error and the remaining listeners still run.
+   */
+  protected emitInBackground(event: string, ...args: any[]): void {
+    const listeners = this.events.get(event);
+    if (!listeners) return;
+    const report = (error: unknown): void => {
+      console.error(`Kairos: MemoryMonitor "${event}" listener failed:`, error);
+    };
+    for (const listener of [...listeners]) {
+      try {
+        const result: unknown = listener(...args);
+        if (
+          result !== null &&
+          typeof result === 'object' &&
+          typeof (result as PromiseLike<unknown>).then === 'function'
+        ) {
+          (result as PromiseLike<unknown>).then(undefined, report);
+        }
+      } catch (error) {
+        report(error);
+      }
+    }
+  }
 }
 
 // Type declarations for Node.js globals (only available in Node.js runtime)
@@ -251,19 +278,19 @@ export class MemoryMonitor extends EventEmitter {
     const snapshot = this.takeSnapshot();
     const alerts = this.checkThresholds(snapshot);
 
-    // Emit alerts
+    // Emit alerts (this runs from the monitoring timer: listener errors are reported)
     for (const alert of alerts) {
-      this.emit('alert', alert);
+      this.emitInBackground('alert', alert);
 
       if (alert.type === 'emergency') {
-        this.emit('emergency', alert);
+        this.emitInBackground('emergency', alert);
       } else if (alert.type === 'critical') {
-        this.emit('critical', alert);
+        this.emitInBackground('critical', alert);
       }
     }
 
     // Emit snapshot
-    this.emit('snapshot', snapshot);
+    this.emitInBackground('snapshot', snapshot);
   }
 
   start(): void {

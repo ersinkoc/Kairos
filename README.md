@@ -159,6 +159,12 @@ date.toDate(); // JavaScript Date object
 
 ## Plugins
 
+Errors thrown by your callbacks reach the call that ran them: a custom holiday rule's
+`calculate` error is rethrown as `Error calculating custom rule '<name>': <message>`, and range
+`map()` / `filter()` / `find()` callbacks throw from those calls. A `MemoryMonitor` (or
+`globalMemoryMonitor`) listener that fails while the monitoring timer runs is reported with
+`console.error` (prefixed `Kairos:`), and the other listeners still run.
+
 ### 🎊 Holiday Support & Business Days
 
 ```javascript
