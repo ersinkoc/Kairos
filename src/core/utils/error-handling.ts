@@ -621,9 +621,9 @@ export class ErrorMonitor {
   }) {
     this.errorHandler = config?.errorHandler || globalErrorHandler;
     this.alertThresholds = {
-      errorRate: config?.alertThresholds?.errorRate || 0.1, // 10% error rate
-      criticalErrors: config?.alertThresholds?.criticalErrors || 5,
-      recoveryFailureRate: config?.alertThresholds?.recoveryFailureRate || 0.5, // 50% failure rate
+      errorRate: config?.alertThresholds?.errorRate ?? 0.1, // 10% error rate
+      criticalErrors: config?.alertThresholds?.criticalErrors ?? 5,
+      recoveryFailureRate: config?.alertThresholds?.recoveryFailureRate ?? 0.5, // 50% failure rate
     };
   }
 
@@ -677,7 +677,13 @@ export class ErrorMonitor {
     alerts.forEach((alert) => {
       this.alertCallbacks.forEach((callback) => {
         try {
-          callback(alert);
+          const result: unknown = callback(alert);
+          // An async callback's rejection is logged like a synchronous throw.
+          if (result && typeof (result as { then?: unknown }).then === 'function') {
+            (result as PromiseLike<unknown>).then(undefined, (error: unknown) => {
+              console.error('Error in alert callback:', error);
+            });
+          }
         } catch (error) {
           console.error('Error in alert callback:', error);
         }

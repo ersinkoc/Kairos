@@ -637,3 +637,49 @@ describe('Error Monitor', () => {
     expect(alertCallback).toHaveBeenCalled();
   });
 });
+
+describe('Error Monitor regressions', () => {
+  test('a threshold of 0 is kept, not replaced by the default', () => {
+    const monitor = new ErrorMonitor({
+      errorHandler: new AdvancedErrorHandler(),
+      alertThresholds: { errorRate: 0, criticalErrors: 0, recoveryFailureRate: 0 },
+    });
+    expect(monitor['alertThresholds']).toEqual({
+      errorRate: 0,
+      criticalErrors: 0,
+      recoveryFailureRate: 0,
+    });
+  });
+
+  test('an async alert callback that rejects is logged, not an unhandled rejection', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const unhandled: unknown[] = [];
+    const probe = (reason: unknown) => unhandled.push(reason);
+    process.on('unhandledRejection', probe);
+    try {
+      const monitor = new ErrorMonitor({
+        errorHandler: new AdvancedErrorHandler(),
+        alertThresholds: { criticalErrors: 0 },
+      });
+      const failure = new Error('alert sink down');
+      const next = vi.fn();
+      monitor.addAlertCallback(async () => {
+        throw failure;
+      });
+      monitor.addAlertCallback(next);
+      monitor['errorHandler']['updateErrorMetrics'](new Error('boom'), {
+        operation: 'op',
+        component: 'c',
+        timestamp: new Date(),
+      });
+      expect(monitor.checkAlerts().length).toBeGreaterThan(0);
+      expect(next).toHaveBeenCalled();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(unhandled).toEqual([]);
+      expect(log).toHaveBeenCalledWith('Error in alert callback:', failure);
+    } finally {
+      process.off('unhandledRejection', probe);
+      log.mockRestore();
+    }
+  });
+});

@@ -6,6 +6,7 @@ All significant changes to Kairos are documented here.
 
 ### Fixed
 
+- `ErrorMonitor`: an `alertThresholds` value of `0` was replaced by the default (10% error rate, 5 critical errors, 50% recovery failures); it is now kept. An async alert callback that rejected caused an unhandled rejection; it is now logged like a callback that throws.
 - A `MemoryMonitor` / `globalMemoryMonitor` listener that throws (or returns a rejected promise) while the monitoring timer runs no longer escapes the timer as an uncaught exception, which also skipped the remaining listeners and events of that check (including the `emergency` handler installed by `KairosCore.enableMemoryMonitoring()`). The error is reported with `console.error` (prefixed `Kairos:`) and the check continues. Events emitted by your own calls (`clearSnapshots()`, `stop()`, ...) still throw like Node's `EventEmitter`.
 
 ## [1.5.5] - 2026-12-04

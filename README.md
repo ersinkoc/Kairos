@@ -334,6 +334,21 @@ date.isHoliday(); // true (Fête Nationale)
 Formatting is built into the core; the `format/tokens` plugin only adds shortcuts
 such as `toLongDateString()`.
 
+## Monitoring utilities
+
+The main entry also exports two optional monitors; neither starts on its own.
+
+- `MemoryMonitor` (and the shared `globalMemoryMonitor`): `start()` / `stop()` take a heap
+  snapshot every `checkInterval` ms (default 1000, timer `unref()`ed in Node). Read
+  `getSnapshots()`, `getLatestSnapshot()` and `getStats()`; set limits with `thresholds` or
+  `updateThresholds()`. It emits `started`, `stopped`, `cleared`, `thresholds-updated`,
+  `gc-forced` and `memory-leak-detected` (`detectMemoryLeaks(windowSize, threshold)`).
+- `ErrorMonitor` (and `globalErrorMonitor`): `checkAlerts()` compares the error handler's
+  metrics with `alertThresholds` (`errorRate`, `criticalErrors`, `recoveryFailureRate`; `0`
+  alerts on any occurrence), returns the alerts and passes each one to the callbacks added with
+  `addAlertCallback()`. A callback that throws or rejects is logged with `console.error`
+  (`Error in alert callback:`) and the other callbacks still run.
+
 ## TypeScript
 
 Kairos includes TypeScript definitions for both the ESM and the CommonJS build:
